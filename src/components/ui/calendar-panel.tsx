@@ -226,19 +226,28 @@ export function CalendarPanel({
                 aria-current={isToday ? "date" : undefined}
                 onFocus={() => setCursor(iso)}
                 onClick={() => onSelect(d.date)}
-                className={`flex h-8 items-center justify-center rounded-control text-meta transition-colors hover:bg-sunken ${
-                  d.inMonth ? "text-ink" : "text-muted"
-                } ${
-                  isToday && !isSelected
-                    ? "font-semibold text-accent ring-1 ring-accent ring-inset"
-                    : ""
-                } ${
+                className={`relative flex h-8 items-center justify-center rounded-control text-meta transition-[background-color,color,scale] duration-150 active:scale-[0.92] ${
                   isSelected
-                    ? "bg-accent font-semibold text-accent-ink hover:bg-accent"
-                    : ""
+                    ? "bg-accent font-semibold text-accent-ink hover:bg-accent/90"
+                    : `hover:bg-accent-soft ${
+                        isToday
+                          ? "font-semibold text-accent"
+                          : d.inMonth
+                            ? "text-ink hover:text-accent"
+                            : "text-muted hover:text-accent"
+                      }`
                 }`}
               >
                 {d.day}
+                {/* Today is marked with a dot, so it never reads as selected. */}
+                {isToday && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute bottom-1 left-1/2 size-1 -translate-x-1/2 rounded-full ${
+                      isSelected ? "bg-accent-ink" : "bg-accent"
+                    }`}
+                  />
+                )}
               </button>
             );
           })}

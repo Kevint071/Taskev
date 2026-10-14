@@ -291,7 +291,8 @@ export function CompletionPicker({
   onPick: (date: Date) => void;
 }) {
   const today = todayUtcMidnight();
-  const selected = value ? new Date(value) : today;
+  // Nothing is selected until a date is picked; the grid still opens on today.
+  const selected = value ? new Date(value) : null;
 
   return (
     <div className="flex flex-col gap-3">

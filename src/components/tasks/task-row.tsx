@@ -153,7 +153,7 @@ export function TaskRow({
             </p>
             <CalendarPanel
               focusOnMount
-              selected={todayUtcMidnight()}
+              selected={null}
               shortcuts={[
                 { key: "today", label: "Hoy", date: todayUtcMidnight() },
               ]}
