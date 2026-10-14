@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import type { StatusChange } from "@/components/tasks/status-menu";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TrashIcon } from "@/components/ui/icons";
@@ -14,7 +14,12 @@ import { DescriptionField } from "./description-field";
 import { useFlash } from "./flash-wrap";
 import { TaskNavBar } from "./task-nav-bar";
 import { TaskPropertyChips } from "./task-property-chips";
-import { TaskPropertySheet, usePropertySheet } from "./task-property-sheet";
+import {
+  PriorityPopoverEditor,
+  ProgressPopoverEditor,
+  TaskPropertySheet,
+  usePropertySheet,
+} from "./task-property-sheet";
 import type { LocalTask, TaskUpdates } from "./task-types";
 import { TitleField } from "./title-field";
 import { useDeferredSave } from "./use-deferred-save";
@@ -41,7 +46,10 @@ export function TaskDetailView({
   const { flash, bumpFlash } = useFlash();
   const sheet = usePropertySheet();
   const [progressDraft, setProgressDraft] = useState(task.progressPct);
+  const [priorityDraft, setPriorityDraft] = useState(Number(task.priority));
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Progress the pending completion also sets (filled from below 100%).
+  const completionFill = useRef<number | undefined>(undefined);
 
   const progressSave = useDeferredSave((progressPct: number) => {
     if (progressPct === task.progressPct) return;
@@ -54,6 +62,7 @@ export function TaskDetailView({
 
   // Resync the draft if the task changes from outside (e.g. a reload).
   useEffect(() => setProgressDraft(task.progressPct), [task.progressPct]);
+  useEffect(() => setPriorityDraft(Number(task.priority)), [task.priority]);
 
   function closeSheet() {
     progressSave.flush();
@@ -66,6 +75,11 @@ export function TaskDetailView({
     progressSave.schedule(next);
   }
 
+  function changePriority(next: number) {
+    setPriorityDraft(next);
+    prioritySave.schedule(next);
+  }
+
   function changeStatus(change: StatusChange) {
     // The status change must reach the server after the progress it depends on.
     progressSave.flush();
@@ -75,8 +89,9 @@ export function TaskDetailView({
     onUpdate(change);
   }
 
-  function requestCompletion() {
+  function requestCompletion(progressPct?: number) {
     progressSave.flush();
+    completionFill.current = progressPct;
     sheet.show("completion");
   }
 
@@ -88,7 +103,13 @@ export function TaskDetailView({
         onUpdate({ completedAt });
       }
     } else {
-      onUpdate({ status: "completada", completedAt });
+      const progressPct = completionFill.current;
+      if (progressPct === undefined) {
+        onUpdate({ status: "completada", completedAt });
+      } else {
+        setProgressDraft(progressPct);
+        onUpdate({ status: "completada", completedAt, progressPct });
+      }
     }
   }
 
@@ -133,7 +154,7 @@ export function TaskDetailView({
           <TaskPropertyChips
             status={task.status}
             progressPct={progressDraft}
-            priority={Number(task.priority)}
+            priority={priorityDraft}
             dueDate={task.dueDate}
             completedAt={task.completedAt}
             overdue={overdue}
@@ -141,7 +162,33 @@ export function TaskDetailView({
             onRequestCompletion={requestCompletion}
             onBlocked={onBlocked}
             onOpenSheet={sheet.show}
-            onMarkComplete={readyToComplete ? requestCompletion : undefined}
+            inline={
+              sheet.wide
+                ? {
+                    open: sheet.inline,
+                    onClose: closeSheet,
+                    progress: (
+                      <ProgressPopoverEditor
+                        value={progressDraft}
+                        onChange={changeProgress}
+                        onComplete={
+                          readyToComplete
+                            ? () => requestCompletion()
+                            : undefined
+                        }
+                      />
+                    ),
+                    priority: (
+                      <PriorityPopoverEditor
+                        value={priorityDraft}
+                        onChange={changePriority}
+                        onSettle={prioritySave.flush}
+                        onDone={closeSheet}
+                      />
+                    ),
+                  }
+                : undefined
+            }
           />
         </header>
 
@@ -161,19 +208,19 @@ export function TaskDetailView({
 
       <TaskPropertySheet
         sheet={sheet.sheet}
-        open={sheet.open}
+        open={sheet.sheetOpen}
         dueDate={task.dueDate}
-        priority={Number(task.priority)}
+        priority={priorityDraft}
         progressPct={progressDraft}
         completedAt={task.completedAt}
         canMarkComplete={readyToComplete}
         onClose={closeSheet}
         onPickDue={saveDueDate}
-        onPriorityChange={prioritySave.schedule}
+        onPriorityChange={changePriority}
         onPrioritySettle={prioritySave.flush}
         onProgressChange={changeProgress}
         onPickCompletion={saveCompletion}
-        onMarkComplete={requestCompletion}
+        onMarkComplete={() => requestCompletion()}
       />
 
       {onDelete && (

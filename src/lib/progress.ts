@@ -14,6 +14,15 @@ export function stepProgress(current: number, direction: 1 | -1): number {
 }
 
 /**
+ * The progress for a pointer at `ratio` (0–1) along a track split into one
+ * segment per step: the segment under it fills, so 0 sits left of the track.
+ */
+export function progressAtRatio(ratio: number): number {
+  const segments = PROGRESS_MAX / PROGRESS_STEP;
+  return clampProgress(Math.ceil(ratio * segments) * PROGRESS_STEP);
+}
+
+/**
  * Parses what the user typed. Returns the rounded, clamped value, or null when
  * the input is empty or not numeric (the caller should restore the last value).
  */

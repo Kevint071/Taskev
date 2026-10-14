@@ -10,7 +10,12 @@ import { MAX_TASK_TITLE_LENGTH } from "@/lib/constraints";
 import { PROGRESS_MAX } from "@/lib/progress";
 import { TaskNavBar } from "./task-nav-bar";
 import { TaskPropertyChips } from "./task-property-chips";
-import { TaskPropertySheet, usePropertySheet } from "./task-property-sheet";
+import {
+  PriorityPopoverEditor,
+  ProgressPopoverEditor,
+  TaskPropertySheet,
+  usePropertySheet,
+} from "./task-property-sheet";
 import { autosize, useAutosize } from "./use-autosize";
 import { useNewTask } from "./use-new-task";
 
@@ -27,10 +32,13 @@ export function NewTaskView({
   const { draft } = form;
   const sheet = usePropertySheet();
   const titleRef = useRef<HTMLTextAreaElement>(null);
+  // Progress the pending completion also sets (filled from below 100%).
+  const completionFill = useRef<number | undefined>(undefined);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
 
   const groupHref = `/groups/${group.id}`;
   const done = draft.status === "completada";
+  const canMarkComplete = draft.progressPct >= PROGRESS_MAX && !done;
 
   // Read after mount: the server can't know the platform.
   const [modKey, setModKey] = useState("Ctrl");
@@ -45,7 +53,18 @@ export function NewTaskView({
 
   function saveCompletion(date: Date) {
     sheet.hide();
-    form.update({ status: "completada", completedAt: date.toISOString() });
+    form.update({
+      status: "completada",
+      completedAt: date.toISOString(),
+      ...(completionFill.current !== undefined && {
+        progressPct: completionFill.current,
+      }),
+    });
+  }
+
+  function requestCompletion(progressPct?: number) {
+    completionFill.current = progressPct;
+    sheet.show("completion");
   }
 
   function saveDueDate(date: Date | null) {
@@ -116,9 +135,36 @@ export function NewTaskView({
               dueDate={draft.dueDate}
               completedAt={draft.completedAt}
               onStatusChange={form.update}
-              onRequestCompletion={() => sheet.show("completion")}
+              onRequestCompletion={requestCompletion}
               onBlocked={form.showToast}
               onOpenSheet={sheet.show}
+              inline={
+                sheet.wide
+                  ? {
+                      open: sheet.inline,
+                      onClose: sheet.hide,
+                      progress: (
+                        <ProgressPopoverEditor
+                          value={draft.progressPct}
+                          onChange={form.changeProgress}
+                          onComplete={
+                            canMarkComplete
+                              ? () => requestCompletion()
+                              : undefined
+                          }
+                        />
+                      ),
+                      priority: (
+                        <PriorityPopoverEditor
+                          value={draft.priority}
+                          onChange={(priority) => form.update({ priority })}
+                          onSettle={() => {}}
+                          onDone={sheet.hide}
+                        />
+                      ),
+                    }
+                  : undefined
+              }
             />
           </header>
 
@@ -166,19 +212,19 @@ export function NewTaskView({
 
       <TaskPropertySheet
         sheet={sheet.sheet}
-        open={sheet.open}
+        open={sheet.sheetOpen}
         dueDate={draft.dueDate}
         priority={draft.priority}
         progressPct={draft.progressPct}
         completedAt={draft.completedAt}
-        canMarkComplete={draft.progressPct >= PROGRESS_MAX && !done}
+        canMarkComplete={canMarkComplete}
         onClose={sheet.hide}
         onPickDue={saveDueDate}
         onPriorityChange={(priority) => form.update({ priority })}
         onPrioritySettle={() => {}}
         onProgressChange={form.changeProgress}
         onPickCompletion={saveCompletion}
-        onMarkComplete={() => sheet.show("completion")}
+        onMarkComplete={() => requestCompletion()}
       />
 
       <ConfirmDialog

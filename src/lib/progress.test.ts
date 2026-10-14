@@ -5,10 +5,24 @@ import {
   canCompleteAtProgress,
   clampProgress,
   parseProgressInput,
+  progressAtRatio,
   progressEditBlock,
   statusTransition,
   stepProgress,
 } from "./progress";
+
+test("progressAtRatio fills up to the segment under the pointer", () => {
+  assert.equal(progressAtRatio(0.01), 10);
+  assert.equal(progressAtRatio(0.1), 10);
+  assert.equal(progressAtRatio(0.55), 60);
+  assert.equal(progressAtRatio(0.99), 100);
+});
+
+test("progressAtRatio reaches 0 only left of the track and stays within 0–100", () => {
+  assert.equal(progressAtRatio(0), 0);
+  assert.equal(progressAtRatio(-0.3), 0);
+  assert.equal(progressAtRatio(1.4), 100);
+});
 
 test("clampProgress keeps values within 0–100 and rounds", () => {
   assert.equal(clampProgress(-5), 0);

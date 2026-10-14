@@ -1,6 +1,12 @@
 "use client";
 
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { CalendarPanel } from "@/components/ui/calendar-panel";
 import { MinusIcon, PlusIcon } from "@/components/ui/icons";
 import {
@@ -11,13 +17,16 @@ import {
   todayUtcMidnight,
 } from "@/lib/calendar";
 import { formatDueDateWithWeekday, formatPriority } from "@/lib/format";
-import { PROGRESS_MAX, PROGRESS_MIN, PROGRESS_STEP } from "@/lib/progress";
+import {
+  clampProgress,
+  PROGRESS_MAX,
+  PROGRESS_MIN,
+  PROGRESS_STEP,
+  progressAtRatio,
+} from "@/lib/progress";
 
 const pillClass =
   "inline-flex h-8 shrink-0 items-center rounded-full border border-line-strong bg-raised px-3 text-meta font-medium transition-colors hover:bg-surface";
-
-const stepButtonClass =
-  "flex size-9 shrink-0 items-center justify-center rounded-full border border-line-strong bg-raised text-ink transition-colors hover:bg-surface";
 
 const weekdayFormat = new Intl.DateTimeFormat("es", {
   weekday: "short",
@@ -46,6 +55,101 @@ export function ProgressSlider({
       style={{ "--p": value / PROGRESS_MAX } as CSSProperties}
       className="progress-slider"
     />
+  );
+}
+
+const PROGRESS_SEGMENTS = PROGRESS_MAX / PROGRESS_STEP;
+
+const PROGRESS_KEYS: Record<string, (value: number) => number> = {
+  ArrowRight: (v) => v + PROGRESS_STEP,
+  ArrowUp: (v) => v + PROGRESS_STEP,
+  ArrowLeft: (v) => v - PROGRESS_STEP,
+  ArrowDown: (v) => v - PROGRESS_STEP,
+  Home: () => PROGRESS_MIN,
+  End: () => PROGRESS_MAX,
+};
+
+/**
+ * One segment per step for a pointer: clicking a segment fills up to it,
+ * dragging sweeps across them, and clicking the only filled one clears it.
+ * Arrow keys, Home and End work once it has focus.
+ */
+export function ProgressSegments({
+  value,
+  onChange,
+  focusOnMount = false,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+  focusOnMount?: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const dragging = useRef(false);
+
+  useEffect(() => {
+    if (focusOnMount) ref.current?.focus();
+  }, [focusOnMount]);
+
+  function valueAt(clientX: number): number {
+    const rect = ref.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0) return value;
+    return progressAtRatio((clientX - rect.left) / rect.width);
+  }
+
+  function set(next: number) {
+    const clamped = clampProgress(next);
+    if (clamped !== value) onChange(clamped);
+  }
+
+  return (
+    <div
+      ref={ref}
+      role="slider"
+      tabIndex={0}
+      aria-label="Avance"
+      aria-valuemin={PROGRESS_MIN}
+      aria-valuemax={PROGRESS_MAX}
+      aria-valuenow={value}
+      aria-valuetext={`${value} %`}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        dragging.current = true;
+        const next = valueAt(e.clientX);
+        set(next === PROGRESS_STEP && value === PROGRESS_STEP ? 0 : next);
+      }}
+      onPointerMove={(e) => {
+        if (dragging.current) set(valueAt(e.clientX));
+      }}
+      onPointerUp={() => {
+        dragging.current = false;
+      }}
+      onPointerCancel={() => {
+        dragging.current = false;
+      }}
+      onKeyDown={(e) => {
+        const key = PROGRESS_KEYS[e.key];
+        if (!key) return;
+        e.preventDefault();
+        set(key(value));
+      }}
+      className="group flex h-7 cursor-pointer touch-none items-center gap-1 rounded-control outline-offset-4 select-none"
+    >
+      {Array.from({ length: PROGRESS_SEGMENTS }, (_, i) => {
+        const filled = (i + 1) * PROGRESS_STEP <= value;
+        return (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: fixed, positional segments
+            key={i}
+            aria-hidden="true"
+            className={`h-2.5 flex-1 rounded-full transition-colors duration-150 ${
+              filled
+                ? "bg-(--tone)"
+                : "bg-[color-mix(in_srgb,var(--line-strong)_70%,transparent)] group-hover:bg-line-strong"
+            }`}
+          />
+        );
+      })}
+    </div>
   );
 }
 
@@ -208,22 +312,49 @@ function roundPriority(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
-export function PriorityStepper({
+const stepButtonClass =
+  "flex size-8 shrink-0 items-center justify-center rounded-full text-muted transition-[color,scale] duration-150 hover:text-ink active:scale-[0.88]";
+
+/** − field +, centred (↑/↓ nudge it too), with an optional `label` above. */
+export function PriorityPicker({
   value,
+  label,
   onChange,
   onSettle,
+  onDone,
+  focusOnMount = false,
 }: {
   value: number;
-  /** Fires on every accepted value; the caller decides when to persist. */
+  label?: ReactNode;
+  /**
+   * Fires on every accepted value, typed ones included, so closing the
+   * container saves what was typed; the caller decides when to persist.
+   */
   onChange: (value: number) => void;
   /** Fires when the user is done typing (blur / Enter). */
   onSettle: () => void;
+  /** Enter was pressed: the container can close. */
+  onDone?: () => void;
+  focusOnMount?: boolean;
 }) {
   const [draft, setDraft] = useState(formatPriority(value));
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  function parsed(): number | null {
-    const n = Number(draft.trim().replace(",", "."));
-    return draft.trim() !== "" && Number.isFinite(n) ? roundPriority(n) : null;
+  useEffect(() => {
+    if (focusOnMount) inputRef.current?.focus();
+  }, [focusOnMount]);
+
+  function parsed(raw = draft): number | null {
+    const n = Number(raw.trim().replace(",", "."));
+    return raw.trim() !== "" && Number.isFinite(n) ? roundPriority(n) : null;
+  }
+
+  // A popover closes on mousedown outside and unmounts the input before its
+  // blur, so waiting for blur to accept the value would lose it.
+  function type(raw: string) {
+    setDraft(raw);
+    const n = parsed(raw);
+    if (n !== null) onChange(n);
   }
 
   function nudge(direction: 1 | -1) {
@@ -244,44 +375,71 @@ export function PriorityStepper({
   }
 
   return (
-    <div className="flex items-center gap-1">
-      <button
-        type="button"
-        aria-label="Bajar la prioridad"
-        onClick={() => nudge(-1)}
-        className={stepButtonClass}
-      >
-        <MinusIcon className="size-4" />
-      </button>
-      <input
-        type="text"
-        inputMode="decimal"
-        aria-label="Prioridad"
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onFocus={(e) => e.currentTarget.select()}
-        onBlur={settle}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            e.currentTarget.blur();
-          }
-        }}
-        className="tabular h-9 w-16 min-w-0 bg-transparent rounded-control text-center text-[22px] font-medium tracking-[-0.02em]"
-      />
-      <button
-        type="button"
-        aria-label="Subir la prioridad"
-        onClick={() => nudge(1)}
-        className={stepButtonClass}
-      >
-        <PlusIcon className="size-4" />
-      </button>
+    <div className="flex w-full flex-col gap-2">
+      {label}
+      <div className="flex items-center justify-center gap-1">
+        <button
+          type="button"
+          aria-label="Bajar la prioridad"
+          // Keeps focus in the field so typing can carry on after a nudge.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => nudge(-1)}
+          className={stepButtonClass}
+        >
+          <MinusIcon className="size-4" />
+        </button>
+        <input
+          ref={inputRef}
+          type="text"
+          inputMode="decimal"
+          aria-label="Prioridad"
+          value={draft}
+          onChange={(e) => type(e.target.value)}
+          onFocus={(e) => e.currentTarget.select()}
+          onBlur={settle}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.blur();
+              onDone?.();
+            } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+              e.preventDefault();
+              nudge(e.key === "ArrowUp" ? 1 : -1);
+            }
+          }}
+          className="tabular block h-9 w-16 min-w-0 rounded-control border border-line bg-raised px-2 text-center text-[15px] font-medium text-ink caret-accent transition-[border-color,background-color] outline-none hover:border-line-strong focus:border-line-strong focus:bg-sunken/50 focus-visible:border-line-strong focus-visible:shadow-none"
+        />
+        <button
+          type="button"
+          aria-label="Subir la prioridad"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => nudge(1)}
+          className={stepButtonClass}
+        >
+          <PlusIcon className="size-4" />
+        </button>
+      </div>
     </div>
   );
 }
 
 /* ------------------------------------------------------------- Completar */
+
+/** Offered under the progress control once it reaches 100 %. */
+export function CompleteSuggestion({ onComplete }: { onComplete: () => void }) {
+  return (
+    <div className="animate-menu-in flex items-center justify-between gap-3 border-t border-line pt-3">
+      <span className="min-w-0 text-meta text-muted">¿Ya está terminada?</span>
+      <button
+        type="button"
+        onClick={onComplete}
+        className="inline-flex h-7 shrink-0 items-center rounded-full bg-status-done px-3 text-meta font-semibold text-accent-ink transition-[background-color,scale] duration-150 hover:bg-status-done/90 active:scale-[0.97]"
+      >
+        Completar
+      </button>
+    </div>
+  );
+}
 
 export function CompletionPicker({
   value,
