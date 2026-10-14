@@ -20,6 +20,14 @@ const TONES = {
       "bg-[color-mix(in_srgb,var(--status-paused)_15%,var(--raised))] text-status-paused",
     compactButton: "bg-ink text-raised hover:bg-ink/85",
   },
+  success: {
+    badge:
+      "bg-[color-mix(in_srgb,var(--status-done)_16%,var(--raised))] text-status-done ring-4 ring-[color-mix(in_srgb,var(--status-done)_8%,transparent)]",
+    button: "primary",
+    compactBadge:
+      "bg-[color-mix(in_srgb,var(--status-done)_15%,var(--raised))] text-status-done",
+    compactButton: "bg-status-done text-accent-ink hover:bg-status-done/90",
+  },
 } as const;
 
 /**

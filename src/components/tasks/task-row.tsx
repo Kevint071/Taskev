@@ -96,11 +96,17 @@ export function TaskRow({
   const creating = isTempId(task.id);
 
   const [completePromptOpen, setCompletePromptOpen] = useState(false);
+  // Progress the pending completion also sets (filled from below 100%).
+  const [completionFill, setCompletionFill] = useState<number>();
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
 
   function confirmComplete(date: Date) {
     setCompletePromptOpen(false);
-    onStatusChange?.({ status: "completada", completedAt: date.toISOString() });
+    onStatusChange?.({
+      status: "completada",
+      completedAt: date.toISOString(),
+      ...(completionFill !== undefined && { progressPct: completionFill }),
+    });
   }
 
   function renderStatusControl() {
@@ -118,7 +124,10 @@ export function TaskRow({
           progressPct={task.progressPct}
           completedAt={task.completedAt}
           onChange={(change) => onStatusChange?.(change)}
-          onComplete={() => setCompletePromptOpen(true)}
+          onComplete={(progressPct) => {
+            setCompletionFill(progressPct);
+            setCompletePromptOpen(true);
+          }}
           onBlocked={(message) => onBlocked?.(message)}
           onOpenChange={setStatusMenuOpen}
           trigger={({ open, toggle }) => (

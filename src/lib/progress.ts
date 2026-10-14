@@ -53,9 +53,6 @@ export function blockedFromDisponible(
   return null;
 }
 
-export const COMPLETE_BLOCKED_MESSAGE =
-  "El avance debe estar al 100 % para completar la tarea.";
-
 export const DISPONIBLE_PROGRESS_BLOCKED_MESSAGE =
   "Una tarea disponible no puede tener avance. Cambia antes su estado.";
 
@@ -68,13 +65,15 @@ export type StatusTransition =
   | { kind: "none" }
   | { kind: "apply" }
   | { kind: "confirmReset" }
+  | { kind: "confirmFill" }
   | { kind: "needCompletionDate" }
   | { kind: "blocked"; message: string };
 
 /**
  * What picking `next` should do for a task in its current state: nothing,
- * apply it right away, confirm resetting progress back to "disponible", ask for
- * a completion date, or refuse with a message.
+ * apply it right away, confirm resetting progress back to "disponible", confirm
+ * filling progress up to 100% before completing, ask for a completion date, or
+ * refuse with a message.
  */
 export function statusTransition(
   next: TaskStatus,
@@ -84,7 +83,7 @@ export function statusTransition(
   if (next === "completada") {
     return canCompleteAtProgress(task.progressPct)
       ? { kind: "needCompletionDate" }
-      : { kind: "blocked", message: COMPLETE_BLOCKED_MESSAGE };
+      : { kind: "confirmFill" };
   }
   if (
     next === "disponible" &&

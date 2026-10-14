@@ -107,12 +107,11 @@ test("statusTransition asks to confirm a reset when a completion date exists", (
   );
 });
 
-test("statusTransition blocks completada below 100%", () => {
-  const result = statusTransition("completada", {
-    ...untouched,
-    progressPct: 70,
-  });
-  assert.equal(result.kind, "blocked");
+test("statusTransition asks to confirm filling progress to complete below 100%", () => {
+  assert.deepEqual(
+    statusTransition("completada", { ...untouched, progressPct: 70 }),
+    { kind: "confirmFill" },
+  );
 });
 
 test("statusTransition asks for a completion date at 100%", () => {

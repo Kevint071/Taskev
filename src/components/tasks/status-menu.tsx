@@ -1,16 +1,16 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { STATUS_LABELS, type Task } from "@/components/group-types";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { CheckIcon, LockIcon, RefreshIcon } from "@/components/ui/icons";
+import { CheckIcon, RefreshIcon } from "@/components/ui/icons";
 import { Menu } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
 import { STATUS_DOT } from "@/components/ui/status-badge";
 import { formatDueDate } from "@/lib/format";
 import { type MenuPlacement, menuPlacement } from "@/lib/menu-placement";
-import { canCompleteAtProgress, statusTransition } from "@/lib/progress";
+import { PROGRESS_MAX, statusTransition } from "@/lib/progress";
 
 const STATUS_ORDER = Object.keys(STATUS_LABELS) as Task["status"][];
 
@@ -31,8 +31,8 @@ export type StatusMenuTrigger = {
 
 /**
  * The status dropdown shared by group task rows and the task detail. It owns
- * the transition rules: "completada" stays dimmed below 100% and only warns,
- * and going back to "disponible" with leftover progress asks to reset it first.
+ * the transition rules: "completada" below 100% asks to fill the progress
+ * first, and going back to "disponible" with leftover progress asks to reset it.
  */
 export function StatusMenu({
   status,
@@ -48,8 +48,11 @@ export function StatusMenu({
   progressPct: number;
   completedAt: string | null;
   onChange: (change: StatusChange) => void;
-  /** Picking "completada" at 100%: the caller asks for the completion date. */
-  onComplete: () => void;
+  /**
+   * Picking "completada": the caller asks for the completion date. `progressPct`
+   * is set when the completion also fills the progress (it was below 100%).
+   */
+  onComplete: (progressPct?: number) => void;
   onBlocked: (message: string) => void;
   /** Lets the caller lift its stacking layer while the menu is open. */
   onOpenChange?: (open: boolean) => void;
@@ -57,6 +60,7 @@ export function StatusMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmFill, setConfirmFill] = useState(false);
   const [placement, setPlacement] = useState<MenuPlacement>("bottom");
   const anchorRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -105,12 +109,13 @@ export function StatusMenu({
       case "confirmReset":
         setConfirmReset(true);
         return;
+      case "confirmFill":
+        setConfirmFill(true);
+        return;
       case "apply":
         onChange({ status: next, completedAt: null });
     }
   }
-
-  const completeLocked = !canCompleteAtProgress(progressPct);
 
   return (
     <>
@@ -147,40 +152,25 @@ export function StatusMenu({
             >
               {STATUS_ORDER.map((s) => {
                 const current = status === s;
-                const locked = s === "completada" && completeLocked && !current;
                 return (
                   <button
                     key={s}
                     type="button"
                     role="menuitemradio"
                     aria-checked={current}
-                    aria-disabled={locked || undefined}
-                    title={
-                      locked
-                        ? `Falta ${100 - progressPct} % de avance`
-                        : undefined
-                    }
                     onClick={() => pick(s)}
                     className={`flex min-h-9 w-full items-center gap-2 rounded-control px-2.5 text-left text-meta transition-colors ${
                       current
                         ? "bg-sunken font-semibold text-ink"
-                        : locked
-                          ? "cursor-not-allowed text-muted"
-                          : "text-ink hover:bg-sunken"
+                        : "text-ink hover:bg-sunken"
                     }`}
                   >
                     <span
                       aria-hidden="true"
-                      className={`size-2.5 shrink-0 rounded-full ${STATUS_DOT[s]} ${locked ? "opacity-40" : ""}`}
+                      className={`size-2.5 shrink-0 rounded-full ${STATUS_DOT[s]}`}
                     />
                     <span className="min-w-0 flex-1">{STATUS_LABELS[s]}</span>
-                    {locked && (
-                      <span className="sr-only">
-                        (falta {100 - progressPct} % de avance)
-                      </span>
-                    )}
                     {current && <CheckIcon className="size-4 text-accent" />}
-                    {locked && <LockIcon className="size-3.5 text-muted" />}
                   </button>
                 );
               })}
@@ -200,7 +190,15 @@ export function StatusMenu({
           description={
             <ResetSummary progressPct={progressPct} completedAt={completedAt} />
           }
-          body={progressPct > 0 && <ProgressDrain from={progressPct} />}
+          body={
+            progressPct > 0 && (
+              <ProgressTween
+                from={progressPct}
+                to={0}
+                tone="var(--status-progress)"
+              />
+            )
+          }
           confirmLabel="Reiniciar"
           onConfirm={() => {
             setConfirmReset(false);
@@ -213,39 +211,69 @@ export function StatusMenu({
           onClose={() => setConfirmReset(false)}
         />
       )}
+
+      {confirmFill && (
+        <ConfirmDialog
+          open
+          tone="success"
+          icon={<CheckIcon className="size-4" />}
+          layout="compact"
+          alwaysAnimate
+          title="¿Completar la tarea?"
+          description={
+            <p>
+              El avance sube a 100 %. Después eliges la fecha de finalización.
+            </p>
+          }
+          body={
+            <ProgressTween
+              from={progressPct}
+              to={PROGRESS_MAX}
+              tone="var(--status-done)"
+            />
+          }
+          confirmLabel="Completar"
+          onConfirm={() => {
+            setConfirmFill(false);
+            onComplete(PROGRESS_MAX);
+          }}
+          onClose={() => setConfirmFill(false)}
+        />
+      )}
     </>
   );
 }
 
-// The drain waits for the dialog to settle in, then eases down slowly enough
-// to follow. Driven from JS so it plays even with reduced motion turned on.
-const DRAIN_DELAY_MS = 550;
-const DRAIN_DURATION_MS = 1500;
+// The tween waits for the dialog to settle in, then eases slowly enough to
+// follow. Driven from JS so it plays even with reduced motion turned on.
+const TWEEN_DELAY_MS = 550;
+const TWEEN_DURATION_MS = 1500;
 
 // Accelerates into the end instead of easing out: an ease-out crawls through
-// the last fraction of a percent, leaving a sliver of bar hanging at the start.
+// the last fraction of a percent, leaving a sliver of bar hanging at the end.
 function easeInSine(t: number): number {
   return 1 - Math.cos((t * Math.PI) / 2);
 }
 
-/** `from` counting down to 0 over the drain, as a fraction of it left (1 → 0). */
-function useDrain(): number {
-  const [left, setLeft] = useState(1);
+/** How far the tween has gone, as an eased fraction (0 → 1). */
+function useTween(): number {
+  const [done, setDone] = useState(0);
 
   useEffect(() => {
     let frame = 0;
-    const start = performance.now() + DRAIN_DELAY_MS;
+    const start = performance.now() + TWEEN_DELAY_MS;
     const tick = (time: number) => {
-      const t = Math.min(Math.max((time - start) / DRAIN_DURATION_MS, 0), 1);
-      // Snap the end: 1 - easeInSine(1) is ~1e-16, not 0, and would round up to 1 %.
-      setLeft(t < 1 ? 1 - easeInSine(t) : 0);
+      const t = Math.min(Math.max((time - start) / TWEEN_DURATION_MS, 0), 1);
+      // Snap the end: easeInSine(1) is ~1e-16 short of 1, which would round
+      // a drain up to 1 % instead of 0.
+      setDone(t < 1 ? easeInSine(t) : 1);
       if (t < 1) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  return left;
+  return done;
 }
 
 /** One line on what the reset undoes: the progress, and the completion date if set. */
@@ -269,25 +297,40 @@ function ResetSummary({
   );
 }
 
-/** A slim bar with its percentage easing from `from` down to 0. */
-function ProgressDrain({ from }: { from: number }) {
-  const width = from * useDrain();
+/** A slim bar in `tone` with its percentage easing from `from` to `to`. */
+function ProgressTween({
+  from,
+  to,
+  tone,
+}: {
+  from: number;
+  to: number;
+  tone: string;
+}) {
+  const width = from + (to - from) * useTween();
+  // Round toward the start so the label only reaches `to` with the bar.
+  const label = to < from ? Math.ceil(width) : Math.floor(width);
 
   return (
     <div className="flex items-center gap-2.5">
       <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-line">
-        {/* The ground being given up stays faintly visible behind the fill. */}
+        {/* The ground given up (or still to cover) stays faintly visible. */}
         <div
-          className="absolute inset-y-0 left-0 rounded-full bg-[color-mix(in_srgb,var(--status-progress)_22%,transparent)]"
-          style={{ width: `${from}%` }}
+          className="absolute inset-y-0 left-0 rounded-full bg-[color-mix(in_srgb,var(--tween)_22%,transparent)]"
+          style={
+            {
+              width: `${Math.max(from, to)}%`,
+              "--tween": tone,
+            } as CSSProperties
+          }
         />
         <div
-          className="absolute inset-y-0 left-0 rounded-full bg-status-progress"
-          style={{ width: `${width}%` }}
+          className="absolute inset-y-0 left-0 rounded-full"
+          style={{ width: `${width}%`, backgroundColor: tone }}
         />
       </div>
       <span className="tabular w-10 text-right text-meta font-semibold">
-        {Math.ceil(width)} %
+        {label} %
       </span>
     </div>
   );
