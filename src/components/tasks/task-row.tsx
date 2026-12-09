@@ -164,17 +164,8 @@ export function TaskRow({
           </Link>
         )}
         {(meta.length > 0 || creating) && (
-          <div className="mt-1 flex min-w-0 items-center gap-1.5 text-meta text-muted">
-            {meta.flatMap((item, i) =>
-              i === 0
-                ? [item]
-                : [
-                    <span key={`dot-${item.key}`} aria-hidden="true">
-                      ·
-                    </span>,
-                    item,
-                  ],
-            )}
+          <div className="mt-1 flex min-w-0 items-center gap-3 text-meta text-muted">
+            {meta}
             {creating && (
               <span
                 title="Guardando"
