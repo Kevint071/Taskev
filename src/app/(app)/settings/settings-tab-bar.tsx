@@ -58,7 +58,7 @@ export function SettingsTabBar({
             tabIndex={selected ? 0 : -1}
             onClick={() => onSelect(tab.value)}
             // The active underline paints over the bar's inset rule.
-            className={`flex h-12 shrink-0 items-center gap-2.5 whitespace-nowrap border-b-2 px-3 font-medium transition-colors ${
+            className={`flex h-12 flex-1 items-center justify-center gap-2.5 whitespace-nowrap border-b-2 px-3 font-medium transition-colors ${
               selected
                 ? "border-accent text-ink"
                 : "border-transparent text-muted hover:border-line-strong hover:text-ink"
