@@ -3,11 +3,8 @@ import {
   groupTaskPanelId,
   groupTaskTabId,
 } from "@/components/groups/group-task-tabs";
-import type {
-  LocalTask,
-  TaskUpdates,
-} from "@/components/task-detail/task-types";
-import { FLAT_TASK_LIST, TaskRow } from "@/components/tasks/task-row";
+import type { LocalTask } from "@/components/task-detail/task-types";
+import { CARD_TASK_LIST, TaskRow } from "@/components/tasks/task-row";
 import { EmptyState } from "@/components/ui/panel";
 import type { GroupTaskView } from "@/lib/group-task-views";
 
@@ -35,16 +32,17 @@ export function GroupTaskList({
   view,
   tasks,
   now,
-  onTaskChange,
-  onBlocked,
+  leaving,
+  onToggle,
   emptyAction,
 }: {
   view: GroupTaskView;
   /** Already filtered to `view`. */
   tasks: LocalTask[];
   now: Date;
-  onTaskChange: (key: string, updates: TaskUpdates) => void;
-  onBlocked: (message: string) => void;
+  /** Keys of the rows on their way out; see useTaskCompletion. */
+  leaving: ReadonlySet<string>;
+  onToggle: (task: LocalTask) => void;
   /** Call to action shown when the view is empty. */
   emptyAction?: ReactNode;
 }) {
@@ -64,18 +62,15 @@ export function GroupTaskList({
           action={emptyAction}
         />
       ) : (
-        <ul className={FLAT_TASK_LIST}>
+        <ul className={CARD_TASK_LIST}>
           {tasks.map((task) => (
             <TaskRow
               key={task.key}
               task={task}
               now={now}
               showGroup={false}
-              centerProgressOnDesktop
-              inlineGroupStatus
-              flatOnMobile
-              onStatusChange={(change) => onTaskChange(task.key, change)}
-              onBlocked={onBlocked}
+              completing={leaving.has(task.key)}
+              onToggle={() => onToggle(task)}
             />
           ))}
         </ul>

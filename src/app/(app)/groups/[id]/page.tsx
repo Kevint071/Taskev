@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import { useRef, useState } from "react";
 import {
-  isNewTaskShortcut,
   NewTaskButton,
   NewTaskFab,
   newTaskHref,
@@ -14,6 +13,10 @@ import { GroupDetailSkeleton } from "@/components/groups/group-detail-skeleton";
 import { GroupTaskList } from "@/components/groups/group-task-list";
 import { GroupTaskTabs } from "@/components/groups/group-task-tabs";
 import { useGroupDetail } from "@/components/groups/use-group-detail";
+import {
+  QuickCapture,
+  type QuickCaptureHandle,
+} from "@/components/tasks/quick-capture";
 import { Button, buttonClass } from "@/components/ui/button";
 import { PlusIcon } from "@/components/ui/icons";
 import { EmptyState } from "@/components/ui/panel";
@@ -28,31 +31,22 @@ import {
 
 export default function GroupDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const router = useRouter();
   const {
     group,
     tasks,
     syncState,
     toast,
-    showToast,
     dismissToast,
-    updateTask,
+    toggle,
+    leaving,
+    capture,
   } = useGroupDetail(id);
   const [rowNow] = useState(() => new Date());
   const createHref = newTaskHref(id);
+  const captureRef = useRef<QuickCaptureHandle>(null);
   // The URL holds the view, so a reload or the browser's back button keeps it.
   const searchParams = useSearchParams();
   const view = parseGroupTaskView(searchParams.get(GROUP_TASK_VIEW_PARAM));
-
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (!isNewTaskShortcut(event)) return;
-      event.preventDefault();
-      router.push(createHref);
-    }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [router, createHref]);
 
   function selectView(next: GroupTaskView) {
     // Replace rather than push: switching tabs shouldn't fill the back stack.
@@ -83,6 +77,16 @@ export default function GroupDetailPage() {
       {/* Tabs sit closer to the list they filter than to the header; on
           phones they pull up under the summary, closer than the page gap. */}
       <div className="-mt-4 flex flex-col gap-4 md:mt-0 md:gap-5">
+        <QuickCapture
+          ref={captureRef}
+          detailsHref={(title) => newTaskHref(id, title)}
+          onCapture={(title) => {
+            capture(title, captureRef.current);
+            // A captured task has no date or priority: show where it landed.
+            selectView("no_programadas");
+          }}
+        />
+
         {tasks.length > 0 && (
           <GroupTaskTabs
             active={view}
@@ -98,16 +102,15 @@ export default function GroupDetailPage() {
         {tasks.length === 0 ? (
           <EmptyState
             title="Este grupo no tiene tareas"
-            description="Crea la primera y empieza a avanzar."
-            action={newTaskAction}
+            description="Apunta la primera en el campo de arriba."
           />
         ) : (
           <GroupTaskList
             view={view}
             tasks={byView[view]}
             now={rowNow}
-            onTaskChange={updateTask}
-            onBlocked={showToast}
+            leaving={leaving}
+            onToggle={toggle}
             emptyAction={
               view === "pendientes" && byView.no_programadas.length > 0 ? (
                 <Button onClick={() => selectView("no_programadas")}>
@@ -124,7 +127,9 @@ export default function GroupDetailPage() {
       {/* Room so the floating button never covers the last row. */}
       <div aria-hidden="true" className="h-1 md:hidden" />
       {/* An empty group already offers its own call to action. */}
-      {tasks.length > 0 && <NewTaskFab href={createHref} />}
+      {tasks.length > 0 && (
+        <NewTaskFab onPress={() => captureRef.current?.focus()} />
+      )}
 
       <Toast toast={toast} onDismiss={dismissToast} />
     </>

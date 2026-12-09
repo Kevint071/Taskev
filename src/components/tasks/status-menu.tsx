@@ -1,21 +1,18 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { STATUS_LABELS, type Task } from "@/components/group-types";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CheckIcon, RefreshIcon } from "@/components/ui/icons";
 import { Menu } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
 import { STATUS_DOT } from "@/components/ui/status-badge";
+import { useMenuPlacement } from "@/components/ui/use-menu-placement";
 import { formatDueDate } from "@/lib/format";
-import { type MenuPlacement, menuPlacement } from "@/lib/menu-placement";
-import { PROGRESS_MAX, statusTransition } from "@/lib/progress";
+import { statusTransition } from "@/lib/progress";
 
 const STATUS_ORDER = Object.keys(STATUS_LABELS) as Task["status"][];
-
-// Matches the menu's `mt-1.5` / `mb-1.5` offset from its trigger.
-const MENU_GAP_PX = 6;
 
 export type StatusChange = {
   status: Task["status"];
@@ -30,9 +27,9 @@ export type StatusMenuTrigger = {
 };
 
 /**
- * The status dropdown shared by group task rows and the task detail. It owns
- * the transition rules: "completada" below 100% asks to fill the progress
- * first, and going back to "disponible" with leftover progress asks to reset it.
+ * The status dropdown of the task detail and the new task form. It owns the
+ * transition rules: "completada" is handed to the caller, and going back to
+ * "disponible" with leftover progress asks to reset it.
  */
 export function StatusMenu({
   status,
@@ -41,54 +38,22 @@ export function StatusMenu({
   onChange,
   onComplete,
   onBlocked,
-  onOpenChange,
   trigger,
 }: {
   status: Task["status"];
   progressPct: number;
   completedAt: string | null;
   onChange: (change: StatusChange) => void;
-  /**
-   * Picking "completada": the caller asks for the completion date. `progressPct`
-   * is set when the completion also fills the progress (it was below 100%).
-   */
-  onComplete: (progressPct?: number) => void;
+  /** Picking "completada". */
+  onComplete: () => void;
   onBlocked: (message: string) => void;
-  /** Lets the caller lift its stacking layer while the menu is open. */
-  onOpenChange?: (open: boolean) => void;
   trigger: (props: StatusMenuTrigger) => ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setMenuOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [confirmFill, setConfirmFill] = useState(false);
-  const [placement, setPlacement] = useState<MenuPlacement>("bottom");
   const anchorRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-
-  // Measured before paint so a menu near the phone tab bar opens upward
-  // instead of covering it.
-  useLayoutEffect(() => {
-    const anchor = anchorRef.current;
-    const menu = menuRef.current;
-    if (!open || !anchor || !menu) return;
-    const rect = anchor.getBoundingClientRect();
-    const bar = document
-      .querySelector("[data-bottom-bar]")
-      ?.getBoundingClientRect();
-    const bottomLimit = bar && bar.height > 0 ? bar.top : window.innerHeight;
-    setPlacement(
-      menuPlacement({
-        spaceAbove: rect.top - MENU_GAP_PX,
-        spaceBelow: bottomLimit - rect.bottom - MENU_GAP_PX,
-        menuHeight: menu.offsetHeight,
-      }),
-    );
-  }, [open]);
-
-  function setMenuOpen(next: boolean) {
-    setOpen(next);
-    onOpenChange?.(next);
-  }
+  const placement = useMenuPlacement(open, anchorRef, menuRef);
 
   function pick(next: Task["status"]) {
     setMenuOpen(false);
@@ -103,14 +68,11 @@ export function StatusMenu({
       case "blocked":
         onBlocked(transition.message);
         return;
-      case "needCompletionDate":
+      case "complete":
         onComplete();
         return;
       case "confirmReset":
         setConfirmReset(true);
-        return;
-      case "confirmFill":
-        setConfirmFill(true);
         return;
       case "apply":
         onChange({ status: next, completedAt: null });
@@ -209,35 +171,6 @@ export function StatusMenu({
             });
           }}
           onClose={() => setConfirmReset(false)}
-        />
-      )}
-
-      {confirmFill && (
-        <ConfirmDialog
-          open
-          tone="success"
-          icon={<CheckIcon className="size-4" />}
-          layout="compact"
-          alwaysAnimate
-          title="¿Completar la tarea?"
-          description={
-            <p>
-              El avance sube a 100 %. Después eliges la fecha de finalización.
-            </p>
-          }
-          body={
-            <ProgressTween
-              from={progressPct}
-              to={PROGRESS_MAX}
-              tone="var(--status-done)"
-            />
-          }
-          confirmLabel="Completar"
-          onConfirm={() => {
-            setConfirmFill(false);
-            onComplete(PROGRESS_MAX);
-          }}
-          onClose={() => setConfirmFill(false)}
         />
       )}
     </>

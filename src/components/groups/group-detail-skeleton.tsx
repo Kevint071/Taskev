@@ -1,15 +1,15 @@
 import { BackLink } from "@/components/groups/back-link";
-import { FLAT_TASK_LIST } from "@/components/tasks/task-row";
+import { CARD_TASK_LIST } from "@/components/tasks/task-row";
 import { Bone } from "@/components/ui/panel";
 
-/** Title and due-date widths vary per row so the placeholder reads as a list. */
+/** Widths vary per row so the placeholder reads as a list. */
 const ROWS = [
-  { title: "w-3/5", meta: "w-16", due: "w-14" },
-  { title: "w-2/3", meta: "w-20", due: "w-10" },
-  { title: "w-1/2", meta: "w-16", due: "w-14" },
-  { title: "w-3/4", meta: "w-20", due: "w-12" },
-  { title: "w-2/5", meta: "w-16", due: "w-10" },
-  { title: "w-3/5", meta: "w-20", due: "w-14" },
+  { title: "w-3/5", meta: "w-16" },
+  { title: "w-2/3", meta: "w-20" },
+  { title: "w-1/2", meta: "w-14" },
+  { title: "w-3/4", meta: "w-24" },
+  { title: "w-2/5", meta: "w-12" },
+  { title: "w-4/5", meta: "w-20" },
 ];
 
 /** Tab label widths; phones show only the label, wide screens add icon and count. */
@@ -58,6 +58,7 @@ export function GroupDetailSkeleton() {
         aria-hidden="true"
         className="-mt-4 flex flex-col gap-4 md:mt-0 md:gap-5"
       >
+        <Bone className="h-12 w-full rounded-xl" />
         <TaskTabsSkeleton widths={TABS} />
         <TaskListSkeleton />
       </div>
@@ -90,46 +91,32 @@ export function TaskTabsSkeleton({ widths }: { widths: string[] }) {
   );
 }
 
-/** Placeholder for a `FLAT_TASK_LIST` of task rows. */
+/** Placeholder for a `CARD_TASK_LIST` of task rows. */
 export function TaskListSkeleton() {
   return (
-    <ul className={FLAT_TASK_LIST}>
+    <ul className={CARD_TASK_LIST}>
       {ROWS.map((row) => (
-        <SkeletonRow key={`${row.title}-${row.meta}-${row.due}`} {...row} />
+        <SkeletonRow key={`${row.title}-${row.meta}`} {...row} />
       ))}
     </ul>
   );
 }
 
-/** Same anatomy as TaskRow in its flat-on-mobile card layout. */
-function SkeletonRow({
-  title,
-  meta,
-  due,
-}: {
-  title: string;
-  meta: string;
-  due: string;
-}) {
+/** Same anatomy as TaskRow. */
+function SkeletonRow({ title, meta }: { title: string; meta: string }) {
   return (
-    <li className="relative flex items-center gap-x-3 py-3 pr-4 pl-3.5 first:rounded-t-[9px] last:rounded-b-[9px] not-last:border-b not-last:border-line lg:rounded-xl lg:border lg:border-line lg:bg-raised lg:py-3.5 lg:shadow-panel dark:not-last:border-white/10 dark:lg:border-white/10 dark:lg:bg-[#101217]">
-      {/* Status icon, phones and tablets only. */}
-      <Bone className="size-4 shrink-0 rounded-full lg:hidden" />
-      <div className="min-w-0 flex-1 self-start">
-        {/* Title line is 20px and the meta line 24px (status control). */}
+    <li className="flex min-h-13 items-center gap-1 py-3 pr-3 pl-1">
+      <div className="flex size-11 shrink-0 items-center justify-center">
+        <Bone className="size-5 rounded-full" />
+      </div>
+      <div className="min-w-0 flex-1">
         <div className="flex h-5 items-center">
           <Bone className={`h-3.5 rounded-sm ${title}`} />
         </div>
-        <div className="flex h-6 items-center gap-3 lg:mt-0.5">
+        <div className="mt-1 flex h-4.5 items-center">
           <Bone className={`h-3 rounded-sm ${meta}`} />
-          <Bone className="hidden h-5 w-16 rounded-full lg:block" />
         </div>
       </div>
-      {/* Due date on the right below lg; the progress ring replaces it on lg. */}
-      <div className="flex h-5 items-center self-start pl-2 lg:hidden">
-        <Bone className={`h-3 rounded-sm ${due}`} />
-      </div>
-      <Bone className="hidden size-7 shrink-0 rounded-full lg:block" />
     </li>
   );
 }

@@ -34,9 +34,38 @@ export function parseProgressInput(raw: string): number | null {
   return clampProgress(value);
 }
 
-/** A task can only become "completada" once its progress reaches 100%. */
-export function canCompleteAtProgress(progressPct: number): boolean {
-  return progressPct >= PROGRESS_MAX;
+/**
+ * Completing is one gesture: the progress fills, `today` (a UTC-midnight day)
+ * becomes the completion date and the task leaves the day's picks.
+ */
+export function completionPatch(today: Date) {
+  return {
+    status: "completada" as const,
+    progressPct: PROGRESS_MAX,
+    completedAt: today.toISOString(),
+    pinnedToday: false,
+  };
+}
+
+/** The fields a completion overwrites, to put them back on "Deshacer". */
+export function snapshotForUndo<
+  T extends {
+    status: TaskStatus;
+    progressPct: number;
+    completedAt: string | null;
+    pinnedToday: boolean;
+  },
+>({ status, progressPct, completedAt, pinnedToday }: T) {
+  return { status, progressPct, completedAt, pinnedToday };
+}
+
+/** Unchecking a completed task starts it over. */
+export function reopenPatch() {
+  return {
+    status: "disponible" as const,
+    progressPct: PROGRESS_MIN,
+    completedAt: null,
+  };
 }
 
 /**
@@ -65,26 +94,20 @@ export type StatusTransition =
   | { kind: "none" }
   | { kind: "apply" }
   | { kind: "confirmReset" }
-  | { kind: "confirmFill" }
-  | { kind: "needCompletionDate" }
+  | { kind: "complete" }
   | { kind: "blocked"; message: string };
 
 /**
  * What picking `next` should do for a task in its current state: nothing,
- * apply it right away, confirm resetting progress back to "disponible", confirm
- * filling progress up to 100% before completing, ask for a completion date, or
- * refuse with a message.
+ * apply it right away, complete it, confirm resetting progress back to
+ * "disponible", or refuse with a message.
  */
 export function statusTransition(
   next: TaskStatus,
   task: { status: TaskStatus; progressPct: number; completedAt: unknown },
 ): StatusTransition {
   if (next === task.status) return { kind: "none" };
-  if (next === "completada") {
-    return canCompleteAtProgress(task.progressPct)
-      ? { kind: "needCompletionDate" }
-      : { kind: "confirmFill" };
-  }
+  if (next === "completada") return { kind: "complete" };
   if (
     next === "disponible" &&
     blockedFromDisponible(task.progressPct, task.completedAt)

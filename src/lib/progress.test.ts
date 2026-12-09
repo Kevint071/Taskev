@@ -2,14 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   blockedFromDisponible,
-  canCompleteAtProgress,
   clampProgress,
+  completionPatch,
   parseProgressInput,
   progressAtRatio,
   progressEditBlock,
+  reopenPatch,
+  snapshotForUndo,
   statusTransition,
   stepProgress,
 } from "./progress";
+import { progressRuleError, statusRuleError } from "./task-input";
 
 test("progressAtRatio fills up to the segment under the pointer", () => {
   assert.equal(progressAtRatio(0.01), 10);
@@ -53,12 +56,6 @@ test("parseProgressInput returns null for empty or non-numeric input", () => {
   assert.equal(parseProgressInput("   "), null);
   assert.equal(parseProgressInput("abc"), null);
   assert.equal(parseProgressInput("4x"), null);
-});
-
-test("canCompleteAtProgress only allows completion at 100%", () => {
-  assert.equal(canCompleteAtProgress(100), true);
-  assert.equal(canCompleteAtProgress(99), false);
-  assert.equal(canCompleteAtProgress(0), false);
 });
 
 test("blockedFromDisponible allows a task with no progress and no completion date", () => {
@@ -107,18 +104,59 @@ test("statusTransition asks to confirm a reset when a completion date exists", (
   );
 });
 
-test("statusTransition asks to confirm filling progress to complete below 100%", () => {
-  assert.deepEqual(
-    statusTransition("completada", { ...untouched, progressPct: 70 }),
-    { kind: "confirmFill" },
-  );
+test("statusTransition completes at once whatever the progress", () => {
+  for (const progressPct of [0, 70, 100]) {
+    assert.deepEqual(
+      statusTransition("completada", { ...untouched, progressPct }),
+      { kind: "complete" },
+    );
+  }
 });
 
-test("statusTransition asks for a completion date at 100%", () => {
-  assert.deepEqual(
-    statusTransition("completada", { ...untouched, progressPct: 100 }),
-    { kind: "needCompletionDate" },
+const TODAY = new Date("2026-09-16T00:00:00Z");
+
+/** The server's verdict on a patch, the way `updateTask` reaches it. */
+function serverErrors(patch: ReturnType<typeof snapshotForUndo>) {
+  return (
+    progressRuleError(patch.status, patch.progressPct) ??
+    statusRuleError(patch.status, patch.progressPct, patch.completedAt)
   );
+}
+
+test("completion and reopen patches pass the server's rules", () => {
+  assert.equal(serverErrors(completionPatch(TODAY)), null);
+  assert.equal(completionPatch(TODAY).completedAt, TODAY.toISOString());
+  assert.equal(serverErrors({ ...reopenPatch(), pinnedToday: false }), null);
+});
+
+test("snapshotForUndo restores exactly what completing overwrote", () => {
+  for (const [status, progressPct] of [
+    ["disponible", 0],
+    ["en_curso", 40],
+    ["bloqueada", 70],
+    ["pausada", 100],
+  ] as const) {
+    const task = {
+      id: "t1",
+      title: "Informe",
+      status,
+      progressPct,
+      completedAt: null,
+      pinnedToday: true,
+    };
+    const snapshot = snapshotForUndo(task);
+    assert.deepEqual(snapshot, {
+      status,
+      progressPct,
+      completedAt: null,
+      pinnedToday: true,
+    });
+    assert.deepEqual(
+      Object.keys(snapshot).sort(),
+      Object.keys(completionPatch(TODAY)).sort(),
+    );
+    assert.equal(serverErrors(snapshot), null, status);
+  }
 });
 
 test("statusTransition applies any other status directly", () => {

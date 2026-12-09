@@ -1,12 +1,17 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Group, Task } from "@/components/group-types";
-import type {
-  LocalTask,
-  TaskUpdates,
-} from "@/components/task-detail/task-types";
+import type { LocalTask } from "@/components/task-detail/task-types";
+import {
+  type QuickCaptureHandle,
+  queueCapture,
+} from "@/components/tasks/quick-capture";
+import {
+  type TaskPatch,
+  useTaskCompletion,
+} from "@/components/tasks/use-task-completion";
 import type { SyncState } from "@/components/ui/sync-status";
-import type { ToastState, ToastTone } from "@/components/ui/toast";
+import type { ToastAction, ToastState, ToastTone } from "@/components/ui/toast";
 import { handleUnauthenticated } from "@/lib/api-client";
 import { orderGroupTasks, sameTaskIdSequence } from "@/lib/relevance";
 import {
@@ -15,7 +20,6 @@ import {
   type SyncQueue,
   sendJson,
 } from "@/lib/sync-queue";
-import { unpinOnCompletion } from "@/lib/task-input";
 
 type GroupDetail = Group & { tasks: Task[] };
 
@@ -28,8 +32,12 @@ export function useGroupDetail(id: string) {
   const [syncState, setSyncState] = useState<SyncState>("idle");
   const [toast, setToast] = useState<ToastState>(null);
 
-  function showToast(message: string, tone: ToastTone = "warning") {
-    setToast({ id: Date.now(), message, tone });
+  function showToast(
+    message: string,
+    tone: ToastTone = "warning",
+    action?: ToastAction,
+  ) {
+    setToast({ id: Date.now(), message, tone, action });
   }
 
   function dismissToast() {
@@ -44,6 +52,11 @@ export function useGroupDetail(id: string) {
       return;
     }
     const data: GroupDetail = await res.json();
+    // The inbox is worked from "Hoy"; it has no page of its own.
+    if (data.isInbox) {
+      router.replace("/");
+      return;
+    }
     const { tasks: serverTasks, ...rest } = data;
     setGroup(rest);
     const loadedTasks = serverTasks.map((task) => ({ ...task, key: task.id }));
@@ -145,7 +158,7 @@ export function useGroupDetail(id: string) {
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [syncState]);
 
-  function applyLocal(key: string, updates: TaskUpdates) {
+  function applyLocal(key: string, updates: TaskPatch) {
     const { priority, ...rest } = updates;
     updateTasks((prev) =>
       prev.map((t) =>
@@ -160,17 +173,24 @@ export function useGroupDetail(id: string) {
     );
   }
 
-  function saveRemote(key: string, updates: TaskUpdates) {
-    queue.run(key, async () => {
-      const taskId = await queue.idFor(key);
-      await sendJson(`/api/tasks/${taskId}`, "PATCH", updates);
-    });
-  }
+  const { toggle, leaving } = useTaskCompletion(queue, applyLocal, showToast);
 
-  function updateTask(key: string, updates: TaskUpdates) {
-    const next = unpinOnCompletion(updates);
-    applyLocal(key, next);
-    saveRemote(key, next);
+  function capture(title: string, field: QuickCaptureHandle | null) {
+    queueCapture({
+      queue,
+      url: `/api/groups/${id}/tasks`,
+      title,
+      field,
+      add: (task) =>
+        updateTasks((prev) =>
+          orderGroupTasks([...prev, { ...task, groupId: id }]),
+        ),
+      saved: (key, created) =>
+        updateTasks((prev) =>
+          prev.map((t) => (t.key === key ? { ...t, id: created.id } : t)),
+        ),
+      remove: (key) => updateTasks((prev) => prev.filter((t) => t.key !== key)),
+    });
   }
 
   return {
@@ -178,8 +198,9 @@ export function useGroupDetail(id: string) {
     tasks,
     syncState,
     toast,
-    showToast,
     dismissToast,
-    updateTask,
+    toggle,
+    leaving,
+    capture,
   };
 }

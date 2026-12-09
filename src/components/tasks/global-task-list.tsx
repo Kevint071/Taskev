@@ -1,6 +1,6 @@
-import type { GlobalTask } from "@/components/group-types";
 import { taskPanelId, taskTabId } from "@/components/groups/group-task-tabs";
-import { FLAT_TASK_LIST, TaskRow } from "@/components/tasks/task-row";
+import { CARD_TASK_LIST, TaskRow } from "@/components/tasks/task-row";
+import type { BoardTask } from "@/components/tasks/use-task-board";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/panel";
 import type { BackSource } from "@/lib/back-navigation";
@@ -30,13 +30,18 @@ export function GlobalTaskList({
   tasks,
   now,
   from,
+  leaving,
+  onToggle,
   onClearFilters,
 }: {
   view: GlobalTaskView;
   /** Already filtered and sorted for `view`. */
-  tasks: GlobalTask[];
+  tasks: BoardTask[];
   now: Date;
   from?: BackSource;
+  /** Keys of the rows on their way out; see useTaskCompletion. */
+  leaving: ReadonlySet<string>;
+  onToggle: (task: BoardTask) => void;
   /** Set while filters are active: an empty view then reads as "no match". */
   onClearFilters?: () => void;
 }) {
@@ -68,16 +73,15 @@ export function GlobalTaskList({
           }
         />
       ) : (
-        <ul className={FLAT_TASK_LIST}>
+        <ul className={CARD_TASK_LIST}>
           {tasks.map((task) => (
             <TaskRow
-              key={task.id}
+              key={task.key}
               task={task}
               now={now}
               from={from}
-              centerProgressOnDesktop
-              inlineGroupStatus
-              flatOnMobile
+              completing={leaving.has(task.key)}
+              onToggle={() => onToggle(task)}
             />
           ))}
         </ul>

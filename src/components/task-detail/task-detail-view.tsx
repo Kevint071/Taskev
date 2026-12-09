@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import type { StatusChange } from "@/components/tasks/status-menu";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TrashIcon } from "@/components/ui/icons";
@@ -30,6 +30,7 @@ export function TaskDetailView({
   queue,
   back,
   onUpdate,
+  onComplete,
   onBlocked,
   onDelete,
 }: {
@@ -38,6 +39,8 @@ export function TaskDetailView({
   /** Where the top-left arrow leads (usually the task's group). */
   back?: { href: string; label: string };
   onUpdate: (updates: TaskUpdates) => void;
+  /** Completes in one gesture; `task` carries the values on screen. */
+  onComplete: (task: LocalTask) => void;
   onBlocked: (message: string) => void;
   /** When provided, a delete action is offered in the "more" menu. */
   onDelete?: () => void;
@@ -48,8 +51,6 @@ export function TaskDetailView({
   const [progressDraft, setProgressDraft] = useState(task.progressPct);
   const [priorityDraft, setPriorityDraft] = useState(Number(task.priority));
   const [confirmDelete, setConfirmDelete] = useState(false);
-  // Progress the pending completion also sets (filled from below 100%).
-  const completionFill = useRef<number | undefined>(undefined);
 
   const progressSave = useDeferredSave((progressPct: number) => {
     if (progressPct === task.progressPct) return;
@@ -89,28 +90,17 @@ export function TaskDetailView({
     onUpdate(change);
   }
 
-  function requestCompletion(progressPct?: number) {
-    progressSave.flush();
-    completionFill.current = progressPct;
-    sheet.show("completion");
+  function completeTask() {
+    closeSheet();
+    // The draft is newer than `task` when a progress save was just flushed.
+    onComplete({ ...task, progressPct: progressDraft });
   }
 
+  /** Corrects the completion date of a task that is already done. */
   function saveCompletion(date: Date) {
     const completedAt = date.toISOString();
     sheet.hide();
-    if (task.status === "completada") {
-      if (completedAt !== task.completedAt) {
-        onUpdate({ completedAt });
-      }
-    } else {
-      const progressPct = completionFill.current;
-      if (progressPct === undefined) {
-        onUpdate({ status: "completada", completedAt });
-      } else {
-        setProgressDraft(progressPct);
-        onUpdate({ status: "completada", completedAt, progressPct });
-      }
-    }
+    if (completedAt !== task.completedAt) onUpdate({ completedAt });
   }
 
   function saveDueDate(date: Date | null) {
@@ -159,7 +149,7 @@ export function TaskDetailView({
             completedAt={task.completedAt}
             overdue={overdue}
             onStatusChange={changeStatus}
-            onRequestCompletion={requestCompletion}
+            onComplete={completeTask}
             onBlocked={onBlocked}
             onOpenSheet={sheet.show}
             inline={
@@ -171,11 +161,7 @@ export function TaskDetailView({
                       <ProgressPopoverEditor
                         value={progressDraft}
                         onChange={changeProgress}
-                        onComplete={
-                          readyToComplete
-                            ? () => requestCompletion()
-                            : undefined
-                        }
+                        onComplete={readyToComplete ? completeTask : undefined}
                       />
                     ),
                     priority: (
@@ -220,7 +206,7 @@ export function TaskDetailView({
         onPrioritySettle={prioritySave.flush}
         onProgressChange={changeProgress}
         onPickCompletion={saveCompletion}
-        onMarkComplete={() => requestCompletion()}
+        onMarkComplete={completeTask}
       />
 
       {onDelete && (

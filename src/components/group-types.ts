@@ -3,6 +3,7 @@ export type Group = {
   userId: string;
   name: string;
   description: string | null;
+  isInbox: boolean;
   archivedAt: string | null;
   createdAt: string;
 };
@@ -32,8 +33,10 @@ export type Task = {
 
 export type GlobalTask = Task & {
   groupName: string;
+  inbox: boolean;
   blocked: boolean;
   relevance: number | null;
+  positionRank: number;
 };
 
 export type TaskComment = {

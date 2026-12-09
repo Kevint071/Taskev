@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { GlobalTask } from "@/components/group-types";
 import {
   type TaskTabItem,
   TaskViewTabs,
@@ -13,10 +12,15 @@ import {
 } from "@/components/tasks/global-task-list";
 import { GlobalTasksSkeleton } from "@/components/tasks/global-tasks-skeleton";
 import { TaskToolbar } from "@/components/tasks/task-toolbar";
+import {
+  type BoardTask,
+  useTaskBoard,
+} from "@/components/tasks/use-task-board";
+import { useTaskCompletion } from "@/components/tasks/use-task-completion";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { CalendarIcon, CheckIcon } from "@/components/ui/icons";
 import { EmptyState, PageHeader } from "@/components/ui/panel";
-import { handleUnauthenticated } from "@/lib/api-client";
+import { Toast } from "@/components/ui/toast";
 import {
   ALL_GROUPS,
   buildTaskBuckets,
@@ -46,7 +50,9 @@ const VIEW_TABS: TaskTabItem<GlobalTaskView>[] = [
 ];
 
 export default function GlobalTasksPage() {
-  const [tasks, setTasks] = useState<GlobalTask[] | null>(null);
+  const { tasks, apply, queue, toast, showToast, dismissToast } =
+    useTaskBoard(null);
+  const { toggle, leaving } = useTaskCompletion(queue, apply, showToast);
   // Restored from the session so filters survive opening a task and coming back.
   // Safe for hydration: nothing filter-dependent renders until `tasks` loads.
   const [filters, setFilters] = useState<TaskFilters>(loadTaskFilters);
@@ -56,13 +62,6 @@ export default function GlobalTasksPage() {
   useEffect(() => {
     saveTaskFilters(filters);
   }, [filters]);
-
-  useEffect(() => {
-    fetch("/api/tasks").then(async (res) => {
-      if (handleUnauthenticated(res)) return;
-      setTasks(await res.json());
-    });
-  }, []);
 
   const scoped = tasks
     ? filterTasks(tasks, { ...filters, status: "todas" })
@@ -85,7 +84,7 @@ export default function GlobalTasksPage() {
     filters.status !== "todas" ||
     filters.groupId !== ALL_GROUPS;
   // Overdue, today and upcoming keep their urgency order inside "sin completar".
-  const byView: Record<GlobalTaskView, GlobalTask[]> = {
+  const byView: Record<GlobalTaskView, BoardTask[]> = {
     sin_completar: buckets
       .filter((bucket) => bucket.key !== "completadas")
       .flatMap((bucket) => bucket.tasks),
@@ -110,10 +109,10 @@ export default function GlobalTasksPage() {
       {tasks.length === 0 ? (
         <EmptyState
           title="Todavía no tienes tareas"
-          description="Las tareas viven dentro de un grupo. Crea uno y añade la primera."
+          description="Apunta la primera en Hoy; después puedes ordenarla en un grupo."
           action={
-            <ButtonLink href="/groups" variant="primary">
-              Ir a grupos
+            <ButtonLink href="/" variant="primary">
+              Ir a Hoy
             </ButtonLink>
           }
         />
@@ -156,6 +155,8 @@ export default function GlobalTasksPage() {
                 tasks={byView[view]}
                 now={now}
                 from="tasks"
+                leaving={leaving}
+                onToggle={toggle}
                 onClearFilters={
                   filtering ? () => setFilters(NO_FILTERS) : undefined
                 }
@@ -164,6 +165,8 @@ export default function GlobalTasksPage() {
           )}
         </div>
       )}
+
+      <Toast toast={toast} onDismiss={dismissToast} />
     </>
   );
 }

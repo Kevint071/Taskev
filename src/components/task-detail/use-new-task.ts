@@ -1,3 +1,4 @@
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import type { Task } from "@/components/group-types";
 import type { ToastState, ToastTone } from "@/components/ui/toast";
@@ -41,8 +42,13 @@ function hasChanges(draft: Draft): boolean {
 }
 
 /** The local form state of a task that does not exist yet, and its creation. */
-export function useNewTask(groupId: string) {
-  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+export function useNewTask(groupId: string, isInbox: boolean) {
+  // Quick capture's "Más detalles" hands over what was already typed.
+  const title = useSearchParams().get("title") ?? "";
+  const [draft, setDraft] = useState<Draft>(() => ({
+    ...EMPTY_DRAFT,
+    title: title.slice(0, MAX_TASK_TITLE_LENGTH),
+  }));
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<ToastState>(null);
 
@@ -86,7 +92,9 @@ export function useNewTask(groupId: string) {
       });
       // Land on the tab the new task falls into; replace so going back from
       // the group doesn't reopen an empty form.
-      guard.leave(groupTaskViewHref(groupId, groupTaskViewOf(draft)));
+      guard.leave(
+        isInbox ? "/" : groupTaskViewHref(groupId, groupTaskViewOf(draft)),
+      );
     } catch (err) {
       setSaving(false);
       if (err instanceof ApiError && err.status === 401) {

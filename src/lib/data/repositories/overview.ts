@@ -9,6 +9,8 @@ import {
 
 export type OverviewTask = typeof tasks.$inferSelect & {
   groupName: string;
+  /** Whether the task sits in the user's inbox. */
+  inbox: boolean;
   blocked: boolean;
   relevance: number | null;
   /** This task's spot in its group's manual order, 0 (first) to 1 (last). */
@@ -37,21 +39,14 @@ function withPositionRanks<
 
 /**
  * All tasks in the user's non-archived groups: active ones by relevance
- * (highest first), then completed ones by most recently updated. Also
- * returns the group count needed for the "Hoy" empty state.
+ * (highest first), then completed ones by most recently updated.
  */
 export async function getUserTaskOverview(userId: string, now: Date) {
-  const [rows, groupRows] = await Promise.all([
-    db
-      .select({ task: tasks, groupName: groups.name })
-      .from(tasks)
-      .innerJoin(groups, eq(tasks.groupId, groups.id))
-      .where(and(eq(groups.userId, userId), isNull(groups.archivedAt))),
-    db
-      .select({ id: groups.id })
-      .from(groups)
-      .where(and(eq(groups.userId, userId), isNull(groups.archivedAt))),
-  ]);
+  const rows = await db
+    .select({ task: tasks, groupName: groups.name, inbox: groups.isInbox })
+    .from(tasks)
+    .innerJoin(groups, eq(tasks.groupId, groups.id))
+    .where(and(eq(groups.userId, userId), isNull(groups.archivedAt)));
 
   const openRows = rows.filter((r) => r.task.status !== "completada");
   const ranks = withPositionRanks(openRows.map((r) => r.task));
@@ -60,6 +55,7 @@ export async function getUserTaskOverview(userId: string, now: Date) {
     .map((r) => ({
       ...r.task,
       groupName: r.groupName,
+      inbox: r.inbox,
       blocked: r.task.status === "bloqueada",
       relevance: computeRelevance(Number(r.task.priority), r.task.dueDate, now),
       positionRank: ranks.get(r.task.id) ?? 0,
@@ -71,11 +67,12 @@ export async function getUserTaskOverview(userId: string, now: Date) {
     .map((r) => ({
       ...r.task,
       groupName: r.groupName,
+      inbox: r.inbox,
       blocked: false,
       relevance: null,
       positionRank: 0,
     }))
     .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
 
-  return { tasks: [...active, ...completed], groupCount: groupRows.length };
+  return { tasks: [...active, ...completed] };
 }

@@ -5,7 +5,13 @@ import { useState } from "react";
 import type { Task } from "@/components/group-types";
 import { TaskDetailView } from "@/components/task-detail/task-detail-view";
 import type { TaskUpdates } from "@/components/task-detail/task-types";
-import { Toast, type ToastState, type ToastTone } from "@/components/ui/toast";
+import { useTaskCompletion } from "@/components/tasks/use-task-completion";
+import {
+  Toast,
+  type ToastAction,
+  type ToastState,
+  type ToastTone,
+} from "@/components/ui/toast";
 import {
   ApiError,
   createSyncQueue,
@@ -27,8 +33,12 @@ export function TaskDetailPageClient({
   const [toast, setToast] = useState<ToastState>(null);
   const [deleting, setDeleting] = useState(false);
 
-  function showToast(message: string, tone: ToastTone = "warning") {
-    setToast({ id: Date.now(), message, tone });
+  function showToast(
+    message: string,
+    tone: ToastTone = "warning",
+    action?: ToastAction,
+  ) {
+    setToast({ id: Date.now(), message, tone, action });
   }
 
   const [queue] = useState<SyncQueue>(() =>
@@ -46,6 +56,13 @@ export function TaskDetailPageClient({
         );
       },
     }),
+  );
+
+  const { complete } = useTaskCompletion(
+    queue,
+    (_, patch) => applyLocal(patch),
+    showToast,
+    { animate: false },
   );
 
   function applyLocal(updates: TaskUpdates) {
@@ -91,6 +108,7 @@ export function TaskDetailPageClient({
         queue={queue}
         back={back}
         onUpdate={updateTask}
+        onComplete={complete}
         onBlocked={showToast}
         onDelete={handleDelete}
       />

@@ -350,6 +350,26 @@
     backwards;
 }
 
+/* A checked-off task folding out of its list, after a moment to see the tick.
+   Skipped altogether under reduced motion (see useTaskCompletion). */
+@keyframes row-leave {
+  from {
+    max-height: 6rem;
+  }
+  to {
+    max-height: 0;
+    min-height: 0;
+    padding-block: 0;
+    border-width: 0;
+    opacity: 0;
+  }
+}
+
+@utility animate-row-leave {
+  overflow: hidden;
+  animation: row-leave 220ms ease-out 450ms forwards;
+}
+
 /* "Hoy" progress: bars growing up from the baseline, staggered by `--delay`. */
 @keyframes grow-y {
   from {
@@ -360,85 +380,6 @@
 @utility animate-grow-y {
   transform-origin: bottom;
   animation: grow-y 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms)
-    backwards;
-}
-
-/* "Hoy" activity: when the clock rolls into a new hour, its column widens in
-   while the one leaving the window collapses, so the rest glide over. */
-@keyframes roll-in {
-  from {
-    flex-grow: 0;
-    padding-inline: 0;
-    opacity: 0;
-  }
-}
-
-@utility animate-roll-in {
-  animation: roll-in 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-
-@keyframes roll-out {
-  to {
-    flex-grow: 0;
-    padding-inline: 0;
-    opacity: 0;
-  }
-}
-
-@utility animate-roll-out {
-  animation: roll-out 600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-/* "Hoy" priorities: the thread draws down to the next node, each node pops in,
-   the first one sends out a slow ping, and a progress fill grows from the left. */
-@keyframes thread-draw {
-  from {
-    clip-path: inset(0 0 100% 0);
-  }
-}
-
-@utility animate-thread-draw {
-  animation: thread-draw 520ms cubic-bezier(0.65, 0, 0.35, 1) var(--delay, 0ms)
-    backwards;
-}
-
-@keyframes node-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.4);
-  }
-}
-
-@utility animate-node-pop {
-  animation: node-pop 480ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--delay, 0ms)
-    backwards;
-}
-
-@keyframes node-ping {
-  from {
-    opacity: 0.4;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.9);
-  }
-}
-
-@utility animate-node-ping {
-  animation: node-ping 2.6s cubic-bezier(0, 0, 0.2, 1) var(--delay, 0ms)
-    infinite;
-}
-
-@keyframes bar-fill {
-  from {
-    transform: scaleX(0);
-  }
-}
-
-@utility animate-bar-fill {
-  transform-origin: left;
-  animation: bar-fill 800ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms)
     backwards;
 }
 
@@ -484,57 +425,6 @@
   &:focus-within::before {
     opacity: 1;
   }
-}
-
-/* "Hoy" priority rows: the progress ring sweeps from empty to its value (the end state is the inline stroke-dashoffset, on a pathLength of 100). */
-@keyframes ring-fill {
-  from {
-    stroke-dashoffset: 100;
-  }
-}
-
-@utility animate-ring-fill {
-  stroke-dasharray: 100;
-  animation: ring-fill 900ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms)
-    backwards;
-}
-
-/* "Hoy" priorities reel: when a card becomes the active one its status band sweeps
-   in and its attributes settle one after another (`--delay` staggers them). Applied
-   only while the card is active, so every activation replays them. */
-@keyframes attr-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-
-@utility animate-attr-in {
-  animation: attr-in 480ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms)
-    backwards;
-}
-
-@keyframes band-sweep {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-}
-
-@utility animate-band-sweep {
-  animation: band-sweep 620ms cubic-bezier(0.65, 0, 0.35, 1) var(--delay, 0ms)
-    backwards;
-}
-
-/* "Hoy" priorities reel: the active dot fills over the wait before the reel advances by itself. */
-@keyframes dot-fill {
-  from {
-    transform: scaleX(0);
-  }
-}
-
-@utility animate-dot-fill {
-  transform-origin: left;
-  animation: dot-fill var(--autoplay-ms, 6000ms) linear forwards;
 }
 
 /* A task that exists on screen but is still being saved in the background. */

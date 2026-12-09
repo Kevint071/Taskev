@@ -42,14 +42,21 @@ export function EmptyState({
   title,
   description,
   action,
+  compact = false,
 }: {
   title: string;
   description?: string;
   action?: ReactNode;
+  /** For a section of a page rather than the whole page. */
+  compact?: boolean;
 }) {
   return (
-    <div className="flex flex-col items-start gap-2 rounded-panel border border-dashed border-line-strong px-6 py-8">
-      <p className="text-body font-medium">{title}</p>
+    <div
+      className={`flex flex-col items-start rounded-panel border border-dashed border-line-strong ${compact ? "gap-0.5 px-4 py-4" : "gap-2 px-6 py-8"}`}
+    >
+      <p className={`font-medium ${compact ? "text-ui" : "text-body"}`}>
+        {title}
+      </p>
       {description && <p className="max-w-prose text-muted">{description}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>

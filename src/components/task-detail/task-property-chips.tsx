@@ -34,7 +34,7 @@ export function TaskPropertyChips({
   completedAt,
   overdue = false,
   onStatusChange,
-  onRequestCompletion,
+  onComplete,
   onBlocked,
   onOpenSheet,
   inline,
@@ -46,8 +46,8 @@ export function TaskPropertyChips({
   completedAt: string | null;
   overdue?: boolean;
   onStatusChange: (change: StatusChange) => void;
-  /** Picking "completada"; `progressPct` is set when it also fills progress. */
-  onRequestCompletion: (progressPct?: number) => void;
+  /** Picking "completada" in the status menu. */
+  onComplete: () => void;
   onBlocked: (message: string) => void;
   onOpenSheet: (sheet: SheetKey) => void;
   inline?: InlineEditors;
@@ -95,7 +95,7 @@ export function TaskPropertyChips({
           progressPct={progressPct}
           completedAt={completedAt}
           onChange={onStatusChange}
-          onComplete={onRequestCompletion}
+          onComplete={onComplete}
           onBlocked={onBlocked}
           trigger={({ open, toggle }) => (
             <PropertyChip

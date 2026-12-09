@@ -5,13 +5,18 @@ import { CloseIcon, TriangleAlertIcon } from "./icons";
 
 export type ToastTone = "warning" | "error" | "success";
 
+export type ToastAction = { label: string; onAction: () => void };
+
 export type ToastState = {
   id: number;
   message: string;
   tone?: ToastTone;
+  action?: ToastAction;
 } | null;
 
 const TOAST_DURATION_MS = 4000;
+/** Longer when there is something to press, such as "Deshacer". */
+const ACTION_TOAST_DURATION_MS = 6000;
 
 /** Own tick (not `CheckIcon`) so the toast's size classes are the only ones applied. */
 function SuccessIcon({ className }: { className?: string }) {
@@ -132,6 +137,18 @@ export function Toast({
         >
           {toast.message}
         </span>
+        {toast.action && (
+          <button
+            type="button"
+            onClick={() => {
+              toast.action?.onAction();
+              setLeavingId(toast.id);
+            }}
+            className="-my-1 inline-flex h-7 shrink-0 items-center rounded-md px-2 text-meta font-semibold underline underline-offset-2 transition-colors hover:bg-black/10 focus-visible:outline-(--toast-ink) sm:text-ui"
+          >
+            {toast.action.label}
+          </button>
+        )}
         <button
           type="button"
           aria-label="Cerrar aviso"
@@ -144,7 +161,7 @@ export function Toast({
           aria-hidden="true"
           onAnimationEnd={() => setLeavingId(toast.id)}
           style={{
-            animationDuration: `${TOAST_DURATION_MS}ms`,
+            animationDuration: `${toast.action ? ACTION_TOAST_DURATION_MS : TOAST_DURATION_MS}ms`,
             animationPlayState: leaving || held ? "paused" : "running",
           }}
           className="animate-toast-countdown absolute inset-x-0 bottom-0 h-0.5 origin-left bg-(--toast-ink) opacity-25"

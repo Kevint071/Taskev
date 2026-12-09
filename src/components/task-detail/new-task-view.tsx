@@ -6,8 +6,9 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TrashIcon } from "@/components/ui/icons";
 import { STATUS_TONE } from "@/components/ui/status-badge";
 import { Toast } from "@/components/ui/toast";
+import { todayUtcMidnight } from "@/lib/calendar";
 import { MAX_TASK_TITLE_LENGTH } from "@/lib/constraints";
-import { PROGRESS_MAX } from "@/lib/progress";
+import { completionPatch, PROGRESS_MAX } from "@/lib/progress";
 import { TaskNavBar } from "./task-nav-bar";
 import { TaskPropertyChips } from "./task-property-chips";
 import {
@@ -26,17 +27,17 @@ import { useNewTask } from "./use-new-task";
 export function NewTaskView({
   group,
 }: {
-  group: { id: string; name: string };
+  group: { id: string; name: string; isInbox: boolean };
 }) {
-  const form = useNewTask(group.id);
+  const form = useNewTask(group.id, group.isInbox);
   const { draft } = form;
   const sheet = usePropertySheet();
   const titleRef = useRef<HTMLTextAreaElement>(null);
-  // Progress the pending completion also sets (filled from below 100%).
-  const completionFill = useRef<number | undefined>(undefined);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
 
-  const groupHref = `/groups/${group.id}`;
+  const back = group.isInbox
+    ? { href: "/", label: "Hoy" }
+    : { href: `/groups/${group.id}`, label: group.name };
   const done = draft.status === "completada";
   const canMarkComplete = draft.progressPct >= PROGRESS_MAX && !done;
 
@@ -53,18 +54,12 @@ export function NewTaskView({
 
   function saveCompletion(date: Date) {
     sheet.hide();
-    form.update({
-      status: "completada",
-      completedAt: date.toISOString(),
-      ...(completionFill.current !== undefined && {
-        progressPct: completionFill.current,
-      }),
-    });
+    form.update({ completedAt: date.toISOString() });
   }
 
-  function requestCompletion(progressPct?: number) {
-    completionFill.current = progressPct;
-    sheet.show("completion");
+  function completeDraft() {
+    sheet.hide();
+    form.update(completionPatch(todayUtcMidnight()));
   }
 
   function saveDueDate(date: Date | null) {
@@ -78,7 +73,7 @@ export function NewTaskView({
       className="mx-auto flex w-full max-w-160 flex-1 flex-col 2xl:max-w-200"
     >
       <TaskNavBar
-        back={{ href: groupHref, label: group.name }}
+        back={back}
         pinned={draft.pinnedToday}
         onTogglePin={() => form.update({ pinnedToday: !draft.pinnedToday })}
       />
@@ -135,7 +130,7 @@ export function NewTaskView({
               dueDate={draft.dueDate}
               completedAt={draft.completedAt}
               onStatusChange={form.update}
-              onRequestCompletion={requestCompletion}
+              onComplete={completeDraft}
               onBlocked={form.showToast}
               onOpenSheet={sheet.show}
               inline={
@@ -148,9 +143,7 @@ export function NewTaskView({
                           value={draft.progressPct}
                           onChange={form.changeProgress}
                           onComplete={
-                            canMarkComplete
-                              ? () => requestCompletion()
-                              : undefined
+                            canMarkComplete ? completeDraft : undefined
                           }
                         />
                       ),
@@ -189,7 +182,7 @@ export function NewTaskView({
 
         <div className="sticky bottom-0 z-10 mt-auto flex items-center justify-end gap-1 pt-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <Link
-            href={groupHref}
+            href={back.href}
             className="inline-flex h-8 items-center rounded-full px-3.5 text-meta font-medium text-muted transition-colors hover:bg-sunken hover:text-ink"
           >
             Cancelar
@@ -224,7 +217,7 @@ export function NewTaskView({
         onPrioritySettle={() => {}}
         onProgressChange={form.changeProgress}
         onPickCompletion={saveCompletion}
-        onMarkComplete={() => requestCompletion()}
+        onMarkComplete={completeDraft}
       />
 
       <ConfirmDialog
