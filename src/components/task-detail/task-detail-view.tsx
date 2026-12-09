@@ -5,9 +5,10 @@ import type { StatusChange } from "@/components/tasks/status-menu";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TrashIcon } from "@/components/ui/icons";
 import { STATUS_TONE } from "@/components/ui/status-badge";
-import { daysBetweenUtc } from "@/lib/calendar";
+import { daysBetweenUtc, todayUtcMidnight } from "@/lib/calendar";
 import { PROGRESS_MAX } from "@/lib/progress";
 import type { SyncQueue } from "@/lib/sync-queue";
+import { pinPatch } from "@/lib/today";
 import { CommentComposer } from "./comment-composer";
 import { CommentLog } from "./comment-log";
 import { DescriptionField } from "./description-field";
@@ -125,7 +126,15 @@ export function TaskDetailView({
       <TaskNavBar
         back={back}
         pinned={task.pinnedToday}
-        onTogglePin={() => onUpdate({ pinnedToday: !task.pinnedToday })}
+        onTogglePin={() =>
+          onUpdate(
+            pinPatch(
+              !task.pinnedToday,
+              task.dueDate,
+              todayUtcMidnight().getTime(),
+            ),
+          )
+        }
         onDelete={onDelete && (() => setConfirmDelete(true))}
       />
 

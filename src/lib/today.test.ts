@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildTodayPlan, type PlanTask, startOfDayKey } from "./today";
+import {
+  buildTodayPlan,
+  type PlanTask,
+  pinPatch,
+  startOfDayKey,
+} from "./today";
 
 const TODAY = Date.UTC(2026, 8, 16);
 
@@ -122,4 +127,22 @@ test("a time zone ahead of UTC uses the viewer's day", () => {
     key,
   );
   assert.deepEqual(ids(plan.planned), ["late", "today"]);
+});
+
+test("pinPatch dates a picked task today and clears that date when dropped", () => {
+  const today = new Date(TODAY).toISOString();
+  const later = new Date(TODAY + 3 * 86_400_000).toISOString();
+  assert.deepEqual(pinPatch(true, null, TODAY), {
+    pinnedToday: true,
+    dueDate: today,
+  });
+  assert.deepEqual(pinPatch(true, later, TODAY), {
+    pinnedToday: true,
+    dueDate: today,
+  });
+  assert.deepEqual(pinPatch(false, today, TODAY), {
+    pinnedToday: false,
+    dueDate: null,
+  });
+  assert.deepEqual(pinPatch(false, later, TODAY), { pinnedToday: false });
 });

@@ -9,6 +9,7 @@ import { Toast } from "@/components/ui/toast";
 import { todayUtcMidnight } from "@/lib/calendar";
 import { MAX_TASK_TITLE_LENGTH } from "@/lib/constraints";
 import { completionPatch, PROGRESS_MAX } from "@/lib/progress";
+import { pinPatch } from "@/lib/today";
 import { TaskNavBar } from "./task-nav-bar";
 import { TaskPropertyChips } from "./task-property-chips";
 import {
@@ -75,7 +76,15 @@ export function NewTaskView({
       <TaskNavBar
         back={back}
         pinned={draft.pinnedToday}
-        onTogglePin={() => form.update({ pinnedToday: !draft.pinnedToday })}
+        onTogglePin={() =>
+          form.update(
+            pinPatch(
+              !draft.pinnedToday,
+              draft.dueDate,
+              todayUtcMidnight().getTime(),
+            ),
+          )
+        }
       />
 
       <form

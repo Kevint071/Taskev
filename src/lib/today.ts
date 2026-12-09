@@ -14,6 +14,23 @@ export function startOfDayKey(now: Date): number {
   return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
+/**
+ * Picking a task for today also dates it today. Dropping it clears a date of
+ * today too, or the task would stay in "Para hoy" for being due.
+ */
+export function pinPatch(
+  pinned: boolean,
+  dueDate: string | null,
+  todayKey: number,
+): { pinnedToday: boolean; dueDate?: string | null } {
+  if (pinned) {
+    return { pinnedToday: true, dueDate: new Date(todayKey).toISOString() };
+  }
+  return dueDate !== null && Date.parse(dueDate) === todayKey
+    ? { pinnedToday: false, dueDate: null }
+    : { pinnedToday: false };
+}
+
 export type PlanTask = {
   status: string;
   /** ISO string of a UTC-midnight day, as the API serializes it. */
