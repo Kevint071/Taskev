@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { cache } from "react";
 import { auth } from "@/auth";
 import { getGroupById, getTaskWithGroup } from "@/lib/data/repositories/access";
 import { db } from "@/lib/db";
@@ -11,7 +12,7 @@ export type CurrentUser = { id: string; email: string; name: string | null };
  * Resolves the session to a user that still exists. JWT sessions outlive a
  * deleted account, so the row is checked on every call.
  */
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const session = await auth();
   const id = session?.user?.id;
   if (!id) return null;
@@ -21,7 +22,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     .where(eq(users.id, id))
     .limit(1);
   return user ?? null;
-}
+});
 
 /**
  * Guard used by every groups/tasks/comments route handler.

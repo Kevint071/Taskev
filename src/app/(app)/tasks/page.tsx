@@ -20,7 +20,6 @@ import { useTaskCompletion } from "@/components/tasks/use-task-completion";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { CalendarIcon, CheckIcon } from "@/components/ui/icons";
 import { EmptyState, PageHeader } from "@/components/ui/panel";
-import { Toast } from "@/components/ui/toast";
 import {
   ALL_GROUPS,
   buildTaskBuckets,
@@ -50,8 +49,7 @@ const VIEW_TABS: TaskTabItem<GlobalTaskView>[] = [
 ];
 
 export default function GlobalTasksPage() {
-  const { tasks, apply, queue, toast, showToast, dismissToast } =
-    useTaskBoard(null);
+  const { tasks, apply, queue, showToast } = useTaskBoard();
   const { toggle, leaving } = useTaskCompletion(queue, apply, showToast);
   // Restored from the session so filters survive opening a task and coming back.
   // Safe for hydration: nothing filter-dependent renders until `tasks` loads.
@@ -165,8 +163,6 @@ export default function GlobalTasksPage() {
           )}
         </div>
       )}
-
-      <Toast toast={toast} onDismiss={dismissToast} />
     </>
   );
 }

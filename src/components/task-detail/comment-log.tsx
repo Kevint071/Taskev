@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { TaskComment } from "@/components/group-types";
+import { Bone } from "@/components/ui/panel";
 import { groupCommentsByDay } from "@/lib/comment-log";
 import { formatTime } from "@/lib/format";
 import { isTempId } from "@/lib/sync-queue";
@@ -8,7 +9,13 @@ import { isTempId } from "@/lib/sync-queue";
 const LOG_PREVIEW_COUNT = 3;
 
 /** The task's log, newest first, grouped by day. */
-export function CommentLog({ comments }: { comments: TaskComment[] }) {
+export function CommentLog({
+  comments,
+  loading,
+}: {
+  comments: TaskComment[];
+  loading: boolean;
+}) {
   const [showAll, setShowAll] = useState(false);
 
   // Newest first, so the latest entry is the first thing under the heading.
@@ -29,7 +36,14 @@ export function CommentLog({ comments }: { comments: TaskComment[] }) {
           </span>
         )}
       </h2>
-      {comments.length === 0 && (
+      {loading && (
+        <div aria-busy="true" data-motion-ok="" className="flex flex-col gap-3">
+          <span className="sr-only">Cargando</span>
+          <Bone className="h-4 w-20 rounded-sm" />
+          <Bone className="h-12 w-full rounded-md" />
+        </div>
+      )}
+      {!loading && comments.length === 0 && (
         <p className="text-ui text-muted">
           Aún no hay entradas. Anota aquí qué avanzó o qué cambió.
         </p>

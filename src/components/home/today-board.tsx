@@ -1,10 +1,11 @@
 "use client";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
-import type { GlobalTask } from "@/components/group-types";
 import { newTaskHref } from "@/components/groups/add-task-form";
 import { LocalDate } from "@/components/local-date";
+import { useTaskSession } from "@/components/task-cache-provider";
 import {
   QuickCapture,
   type QuickCaptureHandle,
@@ -17,43 +18,48 @@ import {
 } from "@/components/tasks/use-task-board";
 import { useTaskCompletion } from "@/components/tasks/use-task-completion";
 import { EmptyState } from "@/components/ui/panel";
-import { Toast } from "@/components/ui/toast";
+import {
+  fetchJson,
+  insertTask,
+  removeTask,
+  replaceTempId,
+  taskKeys,
+} from "@/lib/task-cache";
 import { buildTodayPlan, pinPatch, startOfDayKey } from "@/lib/today";
 import { RowMenu } from "./row-actions";
+import { TodaySkeleton } from "./today-skeleton";
 
 const MINUTE_MS = 60_000;
 const MS_PER_DAY = 86_400_000;
 const INBOX_PREVIEW = 7;
 
-// The current minute, ticking while the page is open; null on the server.
+// The current minute, ticking while the page is open.
 function subscribeMinute(onTick: () => void) {
   const id = setInterval(onTick, MINUTE_MS / 4);
   return () => clearInterval(id);
 }
 const minuteSnapshot = () => Math.floor(Date.now() / MINUTE_MS);
-const serverMinute = () => null;
+
+const byName = (groups: { id: string; name: string }[]) =>
+  [...groups].sort((a, b) => a.name.localeCompare(b.name, "es"));
 
 /**
  * The day's screen: capture, what was picked for today (or is due), the inbox
- * waiting to be sorted and a one-line summary. Which day it is depends on the
- * viewer's clock; `serverToday` stands in until the browser can tell.
+ * waiting to be sorted and a one-line summary. Its tasks come from the shared
+ * cache, so coming back from a task paints at once; the day is the viewer's.
  */
-export function TodayBoard({
-  initialTasks,
-  groups,
-  serverToday,
-  date,
-  firstName,
-}: {
-  initialTasks: GlobalTask[];
-  /** Where an inbox task can be moved, sorted by name. */
-  groups: { id: string; name: string }[];
-  serverToday: number;
-  date: string;
-  firstName?: string;
-}) {
-  const board = useTaskBoard(initialTasks);
-  const { queue, apply, update } = board;
+export function TodayBoard() {
+  const board = useTaskBoard();
+  const client = useQueryClient();
+  const { user } = useTaskSession();
+  // Where an inbox task can be moved.
+  const { data: groups = [] } = useQuery({
+    queryKey: taskKeys.groups,
+    queryFn: () => fetchJson<{ id: string; name: string }[]>("/api/groups"),
+    select: byName,
+  });
+  const firstName = user.name?.split(" ")[0];
+  const { queue, apply } = board;
   const { toggle, change, leaving } = useTaskCompletion(
     queue,
     apply,
@@ -62,13 +68,15 @@ export function TodayBoard({
   const captureRef = useRef<QuickCaptureHandle>(null);
   const [showAll, setShowAll] = useState(false);
 
+  // The server never renders data here (only the skeleton), so the same
+  // snapshot serves both sides without a hydration mismatch.
   const minute = useSyncExternalStore(
     subscribeMinute,
     minuteSnapshot,
-    serverMinute,
+    minuteSnapshot,
   );
-  const today =
-    minute === null ? serverToday : startOfDayKey(new Date(minute * MINUTE_MS));
+  const date = new Date(minute * MINUTE_MS);
+  const today = startOfDayKey(date);
   // Local noon of that day, which is what the rows count their days from.
   const day = new Date(today);
   const now = new Date(
@@ -78,7 +86,10 @@ export function TodayBoard({
     12,
   );
 
-  const tasks = board.tasks ?? [];
+  // First visit (or a full reload): nothing cached yet.
+  const { tasks } = board;
+  if (tasks === null) return <TodaySkeleton />;
+
   const plan = buildTodayPlan(tasks, today);
   const anyOpen = tasks.some((task) => task.status !== "completada");
   const inbox = showAll ? plan.inbox : plan.inbox.slice(0, INBOX_PREVIEW);
@@ -90,32 +101,16 @@ export function TodayBoard({
       title,
       field: captureRef.current,
       add: (task) =>
-        update((current) => [
-          {
-            ...task,
-            groupName: "Bandeja",
-            inbox: true,
-            blocked: false,
-            relevance: null,
-            positionRank: 0,
-          },
-          ...current,
-        ]),
-      saved: (key, created) =>
-        update((current) =>
-          current.map((task) =>
-            task.key === key
-              ? {
-                  ...task,
-                  id: created.id,
-                  // Kept if it was already moved while being saved.
-                  groupId: task.groupId || created.groupId,
-                }
-              : task,
-          ),
-        ),
-      remove: (key) =>
-        update((current) => current.filter((task) => task.key !== key)),
+        insertTask(client, {
+          ...task,
+          groupName: "Bandeja",
+          inbox: true,
+          blocked: false,
+          relevance: null,
+          positionRank: 0,
+        }),
+      saved: (key, created) => replaceTempId(client, key, created),
+      remove: (key) => removeTask(client, key),
     });
   }
 
@@ -188,7 +183,7 @@ export function TodayBoard({
         </h1>
         <p className="mt-1 text-muted first-letter:uppercase">
           <LocalDate
-            date={date}
+            date={date.toISOString()}
             options={{ weekday: "long", day: "numeric", month: "long" }}
           />
         </p>
@@ -299,8 +294,6 @@ export function TodayBoard({
           Ver actividad
         </Link>
       </p>
-
-      <Toast toast={board.toast} onDismiss={board.dismissToast} />
     </div>
   );
 }

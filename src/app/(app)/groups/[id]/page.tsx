@@ -20,7 +20,6 @@ import {
 import { Button, buttonClass } from "@/components/ui/button";
 import { PlusIcon } from "@/components/ui/icons";
 import { EmptyState } from "@/components/ui/panel";
-import { Toast } from "@/components/ui/toast";
 import {
   GROUP_TASK_VIEW_PARAM,
   type GroupTaskView,
@@ -31,16 +30,8 @@ import {
 
 export default function GroupDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const {
-    group,
-    tasks,
-    syncState,
-    toast,
-    dismissToast,
-    toggle,
-    leaving,
-    capture,
-  } = useGroupDetail(id);
+  const { group, tasks, syncState, toggle, leaving, capture } =
+    useGroupDetail(id);
   const [rowNow] = useState(() => new Date());
   const createHref = newTaskHref(id);
   const captureRef = useRef<QuickCaptureHandle>(null);
@@ -130,8 +121,6 @@ export default function GroupDetailPage() {
       {tasks.length > 0 && (
         <NewTaskFab onPress={() => captureRef.current?.focus()} />
       )}
-
-      <Toast toast={toast} onDismiss={dismissToast} />
     </>
   );
 }

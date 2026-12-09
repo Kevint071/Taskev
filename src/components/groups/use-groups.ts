@@ -1,6 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { GroupSummary } from "@/components/group-types";
 import { handleUnauthenticated } from "@/lib/api-client";
+import { taskKeys } from "@/lib/task-cache";
 
 /** Fetches one group list; null when the session is gone and the user is redirected. */
 async function fetchGroups(archived: boolean): Promise<GroupSummary[] | null> {
@@ -15,6 +17,7 @@ async function fetchGroups(archived: boolean): Promise<GroupSummary[] | null> {
  * summarizing it while the archived tab is open.
  */
 export function useGroups(showArchived: boolean) {
+  const client = useQueryClient();
   const [groups, setGroups] = useState<GroupSummary[]>([]);
   const [activeGroups, setActiveGroups] = useState<GroupSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -35,8 +38,12 @@ export function useGroups(showArchived: boolean) {
     ]);
     if (!list || (withActive && !active)) return;
     setGroups(list);
-    if (!archived) setActiveGroups(list);
-    else if (active) setActiveGroups(active);
+    const current = archived ? active : list;
+    if (current) {
+      setActiveGroups(current);
+      // A group opened from here paints from the shared cache.
+      client.setQueryData(taskKeys.groups, current);
+    }
     setLoading(false);
     setLoaded(true);
   }

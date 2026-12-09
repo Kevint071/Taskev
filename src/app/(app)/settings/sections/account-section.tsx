@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { signOut } from "next-auth/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -57,6 +58,7 @@ export function AccountSection({
   onOpenPassword: () => void;
   onClosePassword: () => void;
 }) {
+  const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,6 +99,7 @@ export function AccountSection({
       setError(data.error ?? "No se pudo eliminar la cuenta");
       return;
     }
+    client.clear();
     await signOut({ callbackUrl: "/" });
   }
 

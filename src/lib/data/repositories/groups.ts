@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { groups } from "@/lib/db/schema";
 
@@ -26,20 +26,6 @@ export async function ensureInbox(userId: string): Promise<Group> {
     .where(and(eq(groups.userId, userId), eq(groups.isInbox, true)))
     .limit(1);
   return inbox;
-}
-
-/** The groups a task can be moved to: active ones, the inbox aside. */
-export async function listTargetGroups(userId: string) {
-  return db
-    .select({ id: groups.id, name: groups.name })
-    .from(groups)
-    .where(
-      and(
-        eq(groups.userId, userId),
-        eq(groups.isInbox, false),
-        isNull(groups.archivedAt),
-      ),
-    );
 }
 
 export async function updateGroupById(

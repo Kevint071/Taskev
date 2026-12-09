@@ -1,206 +1,150 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import type { Group, Task } from "@/components/group-types";
+import { useEffect } from "react";
+import type { GlobalTask, Group, Task } from "@/components/group-types";
+import { useTaskSession } from "@/components/task-cache-provider";
 import type { LocalTask } from "@/components/task-detail/task-types";
 import {
   type QuickCaptureHandle,
   queueCapture,
 } from "@/components/tasks/quick-capture";
-import {
-  type TaskPatch,
-  useTaskCompletion,
-} from "@/components/tasks/use-task-completion";
-import type { SyncState } from "@/components/ui/sync-status";
-import type { ToastAction, ToastState, ToastTone } from "@/components/ui/toast";
-import { handleUnauthenticated } from "@/lib/api-client";
+import { useTaskCompletion } from "@/components/tasks/use-task-completion";
 import { orderGroupTasks, sameTaskIdSequence } from "@/lib/relevance";
+import { ApiError, sendJson } from "@/lib/sync-queue";
 import {
-  ApiError,
-  createSyncQueue,
-  type SyncQueue,
-  sendJson,
-} from "@/lib/sync-queue";
+  applyPatch,
+  editCount,
+  fetchJson,
+  guardRevalidation,
+  insertTask,
+  removeTask,
+  replaceTempId,
+  taskKeys,
+} from "@/lib/task-cache";
 
-type GroupDetail = Group & { tasks: Task[] };
+type GroupDetail = Group & { tasks: (Task & { key?: string })[] };
 
-/** Group detail state: loading, optimistic task edits and their background sync. */
+/**
+ * Group detail from the shared cache: what the lists already know paints at
+ * once, then `GET /api/groups/[id]` (the only source for archived groups)
+ * confirms it. Edits go through the cache and the session's sync queue.
+ */
 export function useGroupDetail(id: string) {
   const router = useRouter();
-  const [group, setGroup] = useState<Group | null>(null);
-  const [tasks, setTasks] = useState<LocalTask[]>([]);
-  const tasksRef = useRef<LocalTask[]>([]);
-  const [syncState, setSyncState] = useState<SyncState>("idle");
-  const [toast, setToast] = useState<ToastState>(null);
+  const client = useQueryClient();
+  const { queue, showToast, syncState } = useTaskSession();
 
-  function showToast(
-    message: string,
-    tone: ToastTone = "warning",
-    action?: ToastAction,
-  ) {
-    setToast({ id: Date.now(), message, tone, action });
-  }
-
-  function dismissToast() {
-    setToast(null);
-  }
-
-  async function load() {
-    const res = await fetch(`/api/groups/${id}`);
-    if (handleUnauthenticated(res)) return;
-    if (res.status === 404) {
-      router.push("/groups");
-      return;
-    }
-    const data: GroupDetail = await res.json();
-    // The inbox is worked from "Hoy"; it has no page of its own.
-    if (data.isInbox) {
-      router.replace("/");
-      return;
-    }
-    const { tasks: serverTasks, ...rest } = data;
-    setGroup(rest);
-    const loadedTasks = serverTasks.map((task) => ({ ...task, key: task.id }));
-    applyGroupOrder(loadedTasks, orderGroupTasks(loadedTasks));
-  }
-
-  const loadRef = useRef(load);
-  useEffect(() => {
-    loadRef.current = load;
+  const { data, error } = useQuery({
+    queryKey: taskKeys.group(id),
+    queryFn: async () => {
+      const startedAt = editCount();
+      const received = await fetchJson<GroupDetail>(`/api/groups/${id}`);
+      const cached = client.getQueryData<GroupDetail>(taskKeys.group(id));
+      const accepted = guardRevalidation(received, cached, startedAt);
+      // Only server data is put in order, never what is merely provisional.
+      return accepted === received ? orderAndSave(accepted) : accepted;
+    },
+    // The active groups and tasks already in the cache show it before the read.
+    initialData: () => {
+      const group = client
+        .getQueryData<Group[]>(taskKeys.groups)
+        ?.find((g) => g.id === id);
+      const all = client.getQueryData<GlobalTask[]>(taskKeys.tasks);
+      if (!group || !all) return undefined;
+      return {
+        ...group,
+        tasks: orderGroupTasks(all.filter((task) => task.groupId === id)),
+      };
+    },
+    initialDataUpdatedAt: 0,
   });
 
-  // After a failed save the screen may no longer match the server: once the
-  // queue drains, reload so what you see is what was stored.
-  const resyncRef = useRef(false);
-  const pendingRef = useRef(0);
-  // Whether a save failed since the queue was last idle, so the status never
-  // claims "saved" for a batch that lost changes.
-  const failedRef = useRef(false);
-  const [queue] = useState<SyncQueue>(() =>
-    createSyncQueue({
-      onError: (err) => {
-        if (err instanceof ApiError && err.status === 401) {
-          window.location.href = "/login";
-          return;
-        }
-        showToast(
-          err instanceof ApiError
-            ? `${err.message}. Recargamos el grupo para mostrar lo guardado.`
-            : "Sin conexión con el servidor. Recargamos el grupo para mostrar lo guardado.",
-          "error",
-        );
-        failedRef.current = true;
-        resyncRef.current = true;
-      },
-      onPendingChange: (pending) => {
-        pendingRef.current = pending;
-        if (pending > 0) {
-          setSyncState("saving");
-          return;
-        }
-        setSyncState(failedRef.current ? "error" : "saved");
-        failedRef.current = false;
-        if (resyncRef.current) {
-          resyncRef.current = false;
-          loadRef.current();
-        }
-      },
-    }),
-  );
-
-  function updateTasks(updater: (current: LocalTask[]) => LocalTask[]) {
-    const next = updater(tasksRef.current);
-    tasksRef.current = next;
-    setTasks(next);
-    return next;
-  }
-
-  function applyGroupOrder(current: LocalTask[], ordered: LocalTask[]) {
-    updateTasks(() => ordered);
+  /** Puts the group's tasks in the automatic order and persists it if that moved any. */
+  function orderAndSave(group: GroupDetail): GroupDetail {
+    const ordered = orderGroupTasks(group.tasks);
     if (
       sameTaskIdSequence(
-        current.map((task) => task.id),
+        group.tasks.map((task) => task.id),
         ordered.map((task) => task.id),
       )
     ) {
-      return;
+      return group;
     }
-
     queue.run(`group-order:${id}`, async () => {
       const taskIds = await Promise.all(
-        ordered.map((task) => queue.idFor(task.key)),
+        ordered.map((task) => queue.idFor(task.key ?? task.id)),
       );
       const updated = await sendJson<{ id: string; position: number }[]>(
         `/api/groups/${id}/tasks/reorder`,
         "POST",
         { taskIds },
       );
-      updateTasks((previous) =>
-        previous.map((task) => {
-          const match = updated.find((item) => item.id === task.id);
-          return match ? { ...task, position: match.position } : task;
-        }),
+      client.setQueryData<GroupDetail>(
+        taskKeys.group(id),
+        (old) =>
+          old && {
+            ...old,
+            tasks: old.tasks.map((task) => {
+              const match = updated.find((item) => item.id === task.id);
+              return match ? { ...task, position: match.position } : task;
+            }),
+          },
       );
     });
+    return { ...group, tasks: ordered };
   }
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: load reads `id` via closure and is redefined every render
+  const notFound = error instanceof ApiError && error.status === 404;
+  // The inbox is worked from "Hoy"; it has no page of its own.
+  const inbox = data?.isInbox;
   useEffect(() => {
-    load();
-  }, [id]);
+    if (notFound) router.push("/groups");
+    else if (inbox) router.replace("/");
+  }, [notFound, inbox, router]);
 
-  // Warn before leaving while changes are still on their way to the server.
-  useEffect(() => {
-    if (syncState !== "saving") return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (pendingRef.current > 0) e.preventDefault();
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [syncState]);
-
-  function applyLocal(key: string, updates: TaskPatch) {
-    const { priority, ...rest } = updates;
-    updateTasks((prev) =>
-      prev.map((t) =>
-        t.key === key
-          ? {
-              ...t,
-              ...rest,
-              ...(priority === undefined ? {} : { priority: String(priority) }),
-            }
-          : t,
-      ),
-    );
-  }
-
-  const { toggle, leaving } = useTaskCompletion(queue, applyLocal, showToast);
+  const { toggle, leaving } = useTaskCompletion(
+    queue,
+    (key, patch) => applyPatch(client, key, patch),
+    showToast,
+  );
 
   function capture(title: string, field: QuickCaptureHandle | null) {
+    if (!data) return;
     queueCapture({
       queue,
       url: `/api/groups/${id}/tasks`,
       title,
       field,
-      add: (task) =>
-        updateTasks((prev) =>
-          orderGroupTasks([...prev, { ...task, groupId: id }]),
-        ),
-      saved: (key, created) =>
-        updateTasks((prev) =>
-          prev.map((t) => (t.key === key ? { ...t, id: created.id } : t)),
-        ),
-      remove: (key) => updateTasks((prev) => prev.filter((t) => t.key !== key)),
+      add: (task) => {
+        insertTask(client, {
+          ...task,
+          groupId: id,
+          groupName: data.name,
+          inbox: false,
+          blocked: false,
+          relevance: null,
+          positionRank: 0,
+        });
+        client.setQueryData<GroupDetail>(
+          taskKeys.group(id),
+          (old) => old && { ...old, tasks: orderGroupTasks(old.tasks) },
+        );
+      },
+      saved: (key, created) => replaceTempId(client, key, created),
+      remove: (key) => removeTask(client, key),
     });
   }
 
+  const actions = { syncState, toggle, leaving, capture };
+  if (!data || data.isInbox) {
+    return { group: null, tasks: [] as LocalTask[], ...actions };
+  }
+  const { tasks: rows, ...group } = data;
   return {
     group,
-    tasks,
-    syncState,
-    toast,
-    dismissToast,
-    toggle,
-    leaving,
-    capture,
+    tasks: rows.map(
+      (task): LocalTask => ({ ...task, key: task.key ?? task.id }),
+    ),
+    ...actions,
   };
 }

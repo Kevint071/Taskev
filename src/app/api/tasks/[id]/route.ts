@@ -9,7 +9,12 @@ export async function GET(_request: Request, { params }: Params) {
   const guard = await requireOwnedTask(id);
   if ("response" in guard) return guard.response;
 
-  return NextResponse.json(guard.task);
+  // The group fields feed the detail's back arrow without a second request.
+  return NextResponse.json({
+    ...guard.task,
+    groupName: guard.group.name,
+    inbox: guard.group.isInbox,
+  });
 }
 
 export async function PATCH(request: Request, { params }: Params) {

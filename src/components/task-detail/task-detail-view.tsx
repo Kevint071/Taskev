@@ -51,7 +51,11 @@ export function TaskDetailView({
   /** When provided, a delete action is offered in the "more" menu. */
   onDelete?: () => void;
 }) {
-  const { comments, addComment } = useTaskComments(task, queue);
+  const {
+    comments,
+    addComment,
+    loading: commentsLoading,
+  } = useTaskComments(task, queue);
   const { steps, addStep, toggleStep, renameStep, moveStep, deleteStep } =
     useTaskSteps(task, queue, onDerived);
   const { flash, bumpFlash } = useFlash();
@@ -216,7 +220,7 @@ export function TaskDetailView({
           }
         />
 
-        <CommentLog comments={comments} />
+        <CommentLog comments={comments} loading={commentsLoading} />
       </div>
 
       <CommentComposer onAdd={addComment} />

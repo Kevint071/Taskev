@@ -1,15 +1,11 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { TodayDashboard } from "@/components/home/today-dashboard";
-import { getCurrentUser } from "@/lib/auth-guard";
+import { TodayBoard } from "@/components/home/today-board";
 
 export const metadata: Metadata = { title: "Hoy" };
 
 // Internal target of the `/` rewrite in next.config.ts: signed-in visitors see
-// this page at `/`, anonymous ones get the static landing.
-export default async function TodayPage() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
-
-  return <TodayDashboard userId={user.id} name={user.name} />;
+// this page at `/`, anonymous ones get the static landing. The (app) layout
+// guards the session; the board reads its data from the shared client cache.
+export default function TodayPage() {
+  return <TodayBoard />;
 }

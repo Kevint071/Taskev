@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
@@ -21,6 +22,7 @@ export function UserMenu({
 }: {
   user: { email: string; name: string | null };
 }) {
+  const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const identity = user.name?.trim() || user.email;
@@ -90,7 +92,10 @@ export function UserMenu({
           <button
             type="button"
             role="menuitem"
-            onClick={() => signOut({ callbackUrl: "/" })}
+            onClick={() => {
+              client.clear();
+              signOut({ callbackUrl: "/" });
+            }}
             className={`mt-1 ${menuItemClass}`}
           >
             <LogOutIcon className="size-4.5" />

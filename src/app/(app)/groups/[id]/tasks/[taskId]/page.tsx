@@ -1,13 +1,10 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import type { Task } from "@/components/group-types";
-import { getCurrentUser } from "@/lib/auth-guard";
-import { resolveBack } from "@/lib/back-navigation";
-import { getTaskWithGroup } from "@/lib/data/repositories/access";
 import { TaskDetailPageClient } from "./task-detail-page-client";
 
 export const metadata: Metadata = { title: "Tarea" };
 
+// The (app) layout guards the session; the task itself comes from the shared
+// client cache, and its API answers 404 for a task that is not the user's.
 export default async function TaskDetailPage({
   params,
   searchParams,
@@ -17,37 +14,10 @@ export default async function TaskDetailPage({
 }) {
   const { id, taskId } = await params;
   const { from } = await searchParams;
-  const user = await getCurrentUser();
-  if (!user) notFound();
-
-  const row = await getTaskWithGroup(taskId);
-  if (!row || row.group.userId !== user.id || row.group.id !== id) {
-    notFound();
-  }
-
-  const { task: dbTask, group } = row;
-  const task: Task = {
-    id: dbTask.id,
-    groupId: dbTask.groupId,
-    title: dbTask.title,
-    description: dbTask.description,
-    status: dbTask.status,
-    progressPct: dbTask.progressPct,
-    priority: dbTask.priority,
-    dueDate: dbTask.dueDate ? dbTask.dueDate.toISOString() : null,
-    completedAt: dbTask.completedAt ? dbTask.completedAt.toISOString() : null,
-    position: dbTask.position,
-    pinnedToday: dbTask.pinnedToday,
-    createdAt: dbTask.createdAt.toISOString(),
-    updatedAt: dbTask.updatedAt.toISOString(),
-  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <TaskDetailPageClient
-        initialTask={task}
-        back={resolveBack(from, group)}
-      />
+      <TaskDetailPageClient groupId={id} taskId={taskId} from={from} />
     </div>
   );
 }
