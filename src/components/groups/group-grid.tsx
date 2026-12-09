@@ -3,7 +3,8 @@ import type { GroupSummary } from "@/components/group-types";
 import { GroupCard } from "@/components/groups/group-card";
 import { Bone } from "@/components/ui/panel";
 
-const GRID = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3";
+/** Cards on phones; one full-width row per group from `md`. */
+const GRID = "grid gap-4 sm:grid-cols-2 md:grid-cols-1 md:gap-3";
 const STAGGER_MS = 70;
 /** Past this many cards the stagger stops growing, so long lists don't crawl in. */
 const MAX_STAGGERED = 10;
@@ -19,20 +20,22 @@ export function GroupGridSkeleton() {
         <li
           // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
           key={i}
-          className="flex h-35 flex-col gap-5 rounded-panel border border-line bg-raised p-4 shadow-panel"
+          className="flex h-35 flex-col gap-5 rounded-panel border border-line bg-raised p-4 shadow-panel md:h-24.5 md:flex-row md:items-center md:pr-14"
         >
-          {/* Same anatomy as GroupCard: title and description, then the
-              counts, the percentage and the progress rule. */}
-          <div className="flex flex-col gap-2 pr-9">
-            <Bone className="h-4 w-2/3 rounded-sm" />
-            <Bone className="h-3 w-full rounded-sm" />
+          {/* Same anatomy as GroupCard: ring (wide screens), title and
+              description, then the counts and, on phones, the percentage and
+              the progress rule. */}
+          <Bone className="hidden size-16 shrink-0 rounded-full md:block" />
+          <div className="flex flex-col gap-2 pr-9 md:flex-1">
+            <Bone className="h-4 w-2/3 rounded-sm md:w-48" />
+            <Bone className="h-3 w-full rounded-sm md:w-72" />
           </div>
-          <div className="mt-auto flex flex-col gap-2.5">
+          <div className="mt-auto flex flex-col gap-2.5 md:mt-0">
             <div className="flex items-end justify-between gap-3">
-              <Bone className="h-3.5 w-32 rounded-sm" />
-              <Bone className="h-6 w-10 rounded-sm" />
+              <Bone className="h-3.5 w-32 rounded-sm md:h-9 md:w-48" />
+              <Bone className="h-6 w-10 rounded-sm md:hidden" />
             </div>
-            <Bone className="h-1 w-full rounded-full" />
+            <Bone className="h-1 w-full rounded-full md:hidden" />
           </div>
         </li>
       ))}

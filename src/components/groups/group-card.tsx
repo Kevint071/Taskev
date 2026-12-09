@@ -11,10 +11,26 @@ import { Panel } from "@/components/ui/panel";
 import { Popover } from "@/components/ui/popover";
 import { handleUnauthenticated } from "@/lib/api-client";
 
-function GroupStat({ count, label }: { count: number; label: string }) {
+/** Inline on phones; on wide screens a column, so counts line up across rows. */
+function GroupStat({
+  count,
+  label,
+  className = "",
+}: {
+  count: number;
+  label: string;
+  className?: string;
+}) {
   return (
-    <span className="tabular">
-      <span className="font-semibold text-ink">{count}</span> {label}
+    <span
+      className={`tabular md:flex md:w-24 md:flex-col md:items-end ${className}`}
+    >
+      <span
+        className={`font-semibold md:text-section ${count === 0 ? "text-ink md:text-muted" : "text-ink"}`}
+      >
+        {count}
+      </span>{" "}
+      {label}
     </span>
   );
 }
@@ -94,7 +110,7 @@ export function GroupCard({
         <Link
           href={`/groups/${p.id}`}
           onPointerMove={followPointer}
-          className="group relative flex h-full flex-col gap-5 rounded-panel p-4"
+          className="group relative flex h-full flex-col gap-5 rounded-panel p-4 md:flex-row md:items-center md:pr-14"
         >
           {/* Light that trails the cursor, tinted by the state of the group. */}
           <span
@@ -106,30 +122,60 @@ export function GroupCard({
             }}
           />
 
-          <div className="relative flex flex-col gap-1.5">
-            <p className="line-clamp-2 pr-9 text-body leading-snug font-semibold wrap-break-word">
+          {/* Wide screens: the progress ring leads the row. */}
+          <div
+            role="progressbar"
+            aria-label={`Avance de ${p.name}`}
+            aria-valuenow={p.avgProgress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="relative hidden size-16 shrink-0 items-center justify-center md:flex"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 64 64"
+              className="absolute inset-0 size-full -rotate-90 fill-none stroke-5"
+            >
+              <circle cx="32" cy="32" r="29" className="stroke-line" />
+              {shown > 0 && (
+                <circle
+                  cx="32"
+                  cy="32"
+                  r="29"
+                  pathLength={100}
+                  strokeDasharray={`${shown} 100`}
+                  strokeLinecap="round"
+                  className="stroke-(--tone)"
+                />
+              )}
+            </svg>
+            <span
+              className={`tabular text-body font-semibold ${done ? "text-status-done" : empty ? "text-muted" : "text-ink"}`}
+            >
+              {shown}
+              <span className="text-meta font-medium text-muted">%</span>
+            </span>
+          </div>
+
+          <div className="relative flex min-w-0 flex-col gap-1.5 md:flex-1 md:gap-0.5">
+            <p className="line-clamp-2 pr-9 text-body leading-snug font-semibold wrap-break-word md:pr-0 md:text-section">
               {p.name}
             </p>
-            {p.description ? (
-              <p className="line-clamp-2 text-meta leading-relaxed text-muted">
+            {p.description && (
+              <p className="line-clamp-2 text-meta leading-relaxed text-muted md:line-clamp-1">
                 {p.description}
-              </p>
-            ) : (
-              <p className="hidden text-meta leading-relaxed text-muted/70 italic md:block">
-                Sin descripción
               </p>
             )}
           </div>
 
-          <div className="relative mt-auto flex flex-col gap-2.5">
+          <div className="relative mt-auto flex flex-col gap-2.5 md:mt-0">
             <div className="flex items-end justify-between gap-3">
-              <p className="tabular flex flex-wrap items-center gap-x-3.5 gap-y-0.5 text-meta text-muted xl:flex-col xl:items-start">
-                {!done && (
-                  <GroupStat
-                    count={p.openCount}
-                    label={p.openCount === 1 ? "abierta" : "abiertas"}
-                  />
-                )}
+              <p className="tabular flex flex-wrap items-center gap-x-3.5 gap-y-0.5 text-meta text-muted md:flex-nowrap">
+                <GroupStat
+                  count={p.openCount}
+                  label={p.openCount === 1 ? "abierta" : "abiertas"}
+                  className={done ? "hidden" : ""}
+                />
                 <GroupStat
                   count={doneCount}
                   label={doneCount === 1 ? "completada" : "completadas"}
@@ -137,7 +183,7 @@ export function GroupCard({
               </p>
               <span
                 aria-hidden="true"
-                className={`tabular text-section leading-none font-semibold ${done ? "text-status-done" : empty ? "text-muted" : "text-ink"}`}
+                className={`tabular text-section leading-none font-semibold md:hidden ${done ? "text-status-done" : empty ? "text-muted" : "text-ink"}`}
               >
                 {shown}
                 <span className="ml-0.5 text-meta font-medium text-muted">
@@ -151,7 +197,7 @@ export function GroupCard({
               aria-valuenow={p.avgProgress}
               aria-valuemin={0}
               aria-valuemax={100}
-              className="relative h-1 rounded-full bg-line"
+              className="relative h-1 rounded-full bg-line md:hidden"
             >
               {!empty && (
                 <div
@@ -167,7 +213,7 @@ export function GroupCard({
             </div>
           </div>
         </Link>
-        <div className="absolute top-1.5 right-1 z-20">
+        <div className="absolute top-1.5 right-1 z-20 md:inset-y-0 md:right-2 md:flex md:items-center">
           <Popover open={menuOpen} onClose={() => setMenuOpen(false)}>
             <button
               type="button"

@@ -11,35 +11,6 @@ import {
 } from "@/components/ui/icons";
 import { Bone } from "@/components/ui/panel";
 
-const MAX_BARS = 8;
-
-/** One bar per group, growing from the baseline; only on wide screens. */
-function MiniBars({ values, delay }: { values: number[]; delay: number }) {
-  const shown = values.slice(0, MAX_BARS);
-  const max = Math.max(1, ...shown);
-  return (
-    <span
-      aria-hidden="true"
-      className="hidden h-9 shrink-0 items-end gap-1 sm:flex"
-    >
-      {shown.map((value, i) => (
-        <span
-          // biome-ignore lint/suspicious/noArrayIndexKey: one bar per group, in list order
-          key={i}
-          className="animate-grow-y w-1.5 rounded-[3px] bg-(--tone)"
-          style={
-            {
-              height: `${Math.max(12, (value / max) * 100)}%`,
-              opacity: value === 0 ? 0.25 : 0.85,
-              "--delay": `${delay + i * 45}ms`,
-            } as CSSProperties
-          }
-        />
-      ))}
-    </span>
-  );
-}
-
 function Stat({
   icon: Icon,
   tone,
@@ -49,7 +20,6 @@ function Stat({
   shortLabel,
   delay,
   fill,
-  bars,
 }: {
   icon: ComponentType<{ className?: string }>;
   /** CSS color of the icon and the bar. */
@@ -60,15 +30,13 @@ function Stat({
   /** Label on phones, where the cell is too narrow for the full one. */
   shortLabel: string;
   delay: number;
-  /** Percentage of the bar along the cell's bottom edge; none when omitted. */
+  /** Percentage of the bar along the cell's bottom edge, phones only. */
   fill?: number;
-  /** One value per group, drawn as a mini bar chart on wide screens. */
-  bars: number[];
 }) {
   const shown = useCountUp(value, delay + 250, 900);
   return (
     <div
-      className="relative flex min-w-0 items-center justify-between gap-4 px-3.5 py-3 sm:px-5 sm:py-3.5"
+      className="relative min-w-0 px-3.5 py-3 sm:px-5 sm:py-3.5"
       style={{ "--tone": tone } as CSSProperties}
     >
       <div className="flex min-w-0 flex-col gap-1">
@@ -91,11 +59,10 @@ function Stat({
           )}
         </p>
       </div>
-      <MiniBars values={bars} delay={delay + 200} />
       {fill !== undefined && (
         <span
           aria-hidden="true"
-          className="animate-line-grow absolute bottom-0 left-0 h-0.5 rounded-r-full bg-(--tone)"
+          className="animate-line-grow absolute bottom-0 left-0 h-0.5 rounded-r-full bg-(--tone) sm:hidden"
           style={
             {
               width: `${fill}%`,
@@ -130,7 +97,6 @@ export function GroupsOverview({ groups }: { groups: GroupSummary[] }) {
         label="Grupos activos"
         shortLabel="Grupos"
         delay={0}
-        bars={groups.map((g) => g.taskCount)}
       />
       <Stat
         icon={CalendarIcon}
@@ -139,7 +105,6 @@ export function GroupsOverview({ groups }: { groups: GroupSummary[] }) {
         label="Tareas abiertas"
         shortLabel="Abiertas"
         delay={70}
-        bars={groups.map((g) => g.openCount)}
       />
       <Stat
         icon={ProgressGaugeIcon}
@@ -150,7 +115,6 @@ export function GroupsOverview({ groups }: { groups: GroupSummary[] }) {
         shortLabel="Avance"
         delay={140}
         fill={average}
-        bars={groups.map((g) => g.avgProgress)}
       />
     </div>
   );
