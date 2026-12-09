@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Instrument_Sans } from "next/font/google";
 import { AuthProvider } from "@/components/auth-provider";
 import { ThemeProvider } from "@/components/theme-provider";
+import { SIDE_NAV_INIT_SCRIPT } from "@/lib/side-nav-width";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { TIME_ZONE_INIT_SCRIPT } from "@/lib/time-zone";
@@ -54,6 +55,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script
           // biome-ignore lint/security/noDangerouslySetInnerHtml: static time zone cookie bootstrap so server renders know the viewer's day
           dangerouslySetInnerHTML={{ __html: TIME_ZONE_INIT_SCRIPT }}
+        />
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: static bootstrap so the stored sidebar width applies before first paint
+          dangerouslySetInnerHTML={{ __html: SIDE_NAV_INIT_SCRIPT }}
         />
       </head>
       <body
