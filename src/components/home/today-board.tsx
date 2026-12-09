@@ -18,13 +18,8 @@ import {
 import { useTaskCompletion } from "@/components/tasks/use-task-completion";
 import { EmptyState } from "@/components/ui/panel";
 import { Toast } from "@/components/ui/toast";
-import { buildTodayPlan, startOfDayKey } from "@/lib/today";
-import {
-  MoveMenu,
-  PinButton,
-  TomorrowButton,
-  UnpinButton,
-} from "./row-actions";
+import { buildTodayPlan, pinPatch, startOfDayKey } from "@/lib/today";
+import { RowMenu } from "./row-actions";
 
 const MINUTE_MS = 60_000;
 const MS_PER_DAY = 86_400_000;
@@ -124,7 +119,47 @@ export function TodayBoard({
     });
   }
 
-  const pin = (task: BoardTask) => change(task, { pinnedToday: true });
+  const pin = (task: BoardTask) =>
+    change(task, pinPatch(true, task.dueDate, today));
+  const move = (task: BoardTask, group: { id: string; name: string }) =>
+    change(
+      task,
+      { groupId: group.id },
+      { groupName: group.name, inbox: false },
+    );
+
+  // An overdue task leaves only by getting a new date; dropping it from today
+  // would leave its old date behind and keep it here.
+  function plannedMenu(task: BoardTask) {
+    const overdue = task.dueDate !== null && Date.parse(task.dueDate) < today;
+    const tomorrow = {
+      kind: "tomorrow" as const,
+      onSelect: () =>
+        change(task, {
+          dueDate: new Date(today + MS_PER_DAY).toISOString(),
+          pinnedToday: false,
+        }),
+    };
+    return (
+      <RowMenu
+        title={task.title}
+        when={
+          overdue
+            ? [tomorrow]
+            : [
+                {
+                  kind: "untoday",
+                  onSelect: () =>
+                    change(task, pinPatch(false, task.dueDate, today)),
+                },
+                tomorrow,
+              ]
+        }
+        groups={task.inbox ? groups : undefined}
+        onMove={(group) => move(task, group)}
+      />
+    );
+  }
 
   function row(
     task: BoardTask,
@@ -168,24 +203,7 @@ export function TodayBoard({
       <Section title="Para hoy" count={plan.planned.length}>
         {plan.planned.length > 0 ? (
           <ul className={FLAT_TASK_LIST}>
-            {plan.planned.map((task) =>
-              row(
-                task,
-                task.pinnedToday ? (
-                  <UnpinButton
-                    onClick={() => change(task, { pinnedToday: false })}
-                  />
-                ) : (
-                  <TomorrowButton
-                    onClick={() =>
-                      change(task, {
-                        dueDate: new Date(today + MS_PER_DAY).toISOString(),
-                      })
-                    }
-                  />
-                ),
-              ),
-            )}
+            {plan.planned.map((task) => row(task, plannedMenu(task)))}
           </ul>
         ) : plan.suggestions.length > 0 ? (
           <>
@@ -229,19 +247,12 @@ export function TodayBoard({
             {inbox.map((task) =>
               row(
                 task,
-                <>
-                  <PinButton onClick={() => pin(task)} />
-                  <MoveMenu
-                    groups={groups}
-                    onPick={(group) =>
-                      change(
-                        task,
-                        { groupId: group.id },
-                        { groupName: group.name, inbox: false },
-                      )
-                    }
-                  />
-                </>,
+                <RowMenu
+                  title={task.title}
+                  when={[{ kind: "today", onSelect: () => pin(task) }]}
+                  groups={groups}
+                  onMove={(group) => move(task, group)}
+                />,
                 { showGroup: false },
               ),
             )}
@@ -258,9 +269,13 @@ export function TodayBoard({
         </Section>
       )}
 
-      <p className="text-center text-meta text-muted">
-        {plan.completedToday > 0 &&
-          `${plan.completedToday} ${plan.completedToday === 1 ? "completada" : "completadas"} hoy · `}
+      <p className="flex flex-wrap justify-center gap-x-3 text-meta text-muted">
+        {plan.completedToday > 0 && (
+          <span>
+            {plan.completedToday}{" "}
+            {plan.completedToday === 1 ? "completada" : "completadas"} hoy
+          </span>
+        )}
         <Link
           href="/actividad"
           className="font-medium text-accent underline-offset-2 hover:underline"
