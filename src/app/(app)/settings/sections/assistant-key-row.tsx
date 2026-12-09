@@ -39,8 +39,8 @@ export function AssistantKeyRow({
   }
 
   return (
-    <li className={editing ? "bg-sunken/50" : undefined}>
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 px-5 py-4">
+    <li>
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 py-4">
         <ProviderMark provider={provider} connected={status.configured} />
         <div className="min-w-36 flex-1">
           <p className="flex flex-wrap items-center gap-x-2 font-semibold">

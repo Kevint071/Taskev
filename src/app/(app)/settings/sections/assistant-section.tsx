@@ -5,7 +5,6 @@ import { ButtonLink } from "@/components/ui/button";
 import { PROVIDER_NAMES, PROVIDERS, type Provider } from "@/lib/ai/provider";
 import { AssistantKeyRow } from "./assistant-key-row";
 import type { KeyStatus } from "./key-providers";
-import { Card } from "./settings-card";
 
 export function AssistantSection({
   keys,
@@ -19,8 +18,8 @@ export function AssistantSection({
   const ready = connected.length > 0;
 
   return (
-    <Card>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line px-5 py-5">
+    <section>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line pb-5">
         <div className="min-w-60 flex-1" aria-live="polite">
           <h3 className="text-section font-semibold">
             {ready ? "El asistente está listo" : "Conecta un proveedor"}
@@ -58,6 +57,6 @@ export function AssistantSection({
           />
         ))}
       </ul>
-    </Card>
+    </section>
   );
 }

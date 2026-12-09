@@ -44,7 +44,7 @@ export function KeyEditor({
       onKeyDown={(e) => {
         if (e.key === "Escape" && !pending) onCancel();
       }}
-      className="animate-reveal pr-5 pb-5 pl-7"
+      className="animate-reveal pb-5 pl-2"
     >
       {/* The numbers sit under the provider mark, the text under its name. */}
       <ol>
@@ -104,7 +104,7 @@ function Step({
   children: ReactNode;
 }) {
   return (
-    <li className={`relative flex gap-[1.375rem] ${last ? "" : "pb-4"}`}>
+    <li className={`relative flex gap-5.5 ${last ? "" : "pb-4"}`}>
       {last ? null : (
         <span
           aria-hidden="true"
