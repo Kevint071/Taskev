@@ -32,10 +32,15 @@ export async function createGroup(
   return { ok: true, value: created };
 }
 
+// Checked here rather than in the route: the assistant sees the inbox's id too.
+const INBOX_LOCKED = "La bandeja no se puede renombrar, archivar ni eliminar";
+
 export async function updateGroup(
-  groupId: string,
+  group: Pick<Group, "id" | "isInbox">,
   body: Body,
 ): Promise<MutationResult<Group>> {
+  if (group.isInbox) return fail(400, INBOX_LOCKED);
+
   const updates: GroupChanges = {};
 
   if (body?.name !== undefined) {
@@ -55,14 +60,15 @@ export async function updateGroup(
     updates.archivedAt = body.archived ? new Date() : null;
   }
 
-  const updated = await updateGroupById(groupId, updates);
+  const updated = await updateGroupById(group.id, updates);
 
   return { ok: true, value: updated };
 }
 
 export async function deleteGroup(
-  groupId: string,
+  group: Pick<Group, "id" | "isInbox">,
 ): Promise<MutationResult<null>> {
-  await deleteGroupById(groupId);
+  if (group.isInbox) return fail(400, INBOX_LOCKED);
+  await deleteGroupById(group.id);
   return { ok: true, value: null };
 }

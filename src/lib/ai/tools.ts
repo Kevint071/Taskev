@@ -131,11 +131,9 @@ export const TOOL_DECLARATIONS = [
   {
     type: "function",
     name: "create_task",
-    description: "Crea una tarea al final de un grupo.",
-    parameters: object({ groupId: id("del grupo"), ...taskFields }, [
-      "groupId",
-      "title",
-    ]),
+    description:
+      "Crea una tarea al final de un grupo. Si el usuario no dice en cuál y ninguno encaja claramente, omite groupId: la tarea va a su bandeja («Por ordenar» en Hoy). No elijas un grupo por tu cuenta.",
+    parameters: object({ groupId: id("del grupo"), ...taskFields }, ["title"]),
   },
   {
     type: "function",
@@ -240,17 +238,21 @@ const TASK_BODY_FIELDS = [
 /**
  * Maps create_task/update_task arguments onto the body that
  * createTask/updateTask validate, converting the date strings. `id` is the
- * group (create) or the task (update); its ownership is checked later.
+ * group (create) or the task (update); its ownership is checked later. A
+ * create without a group has a null `id`: it goes to the inbox.
  */
 export function parseTaskArgs(
   args: Args,
   mode: "create" | "update",
-): ParseResult<{ id: string; body: Args }> {
+): ParseResult<{ id: string | null; body: Args }> {
   const idKey = mode === "create" ? "groupId" : "taskId";
-  const targetId = args[idKey];
-  if (typeof targetId !== "string" || targetId === "") {
+  const raw = args[idKey];
+  const noGroup =
+    mode === "create" && (raw === undefined || raw === null || raw === "");
+  if (!noGroup && (typeof raw !== "string" || raw === "")) {
     return { ok: false, error: `Falta ${idKey}` };
   }
+  const targetId = noGroup ? null : (raw as string);
   if (args.status !== undefined) {
     const error = invalidStatus(args.status);
     if (error) return { ok: false, error };

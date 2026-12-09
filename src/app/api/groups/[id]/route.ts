@@ -28,7 +28,7 @@ export async function PATCH(request: Request, { params }: Params) {
   if ("response" in guard) return guard.response;
 
   const body = await request.json().catch(() => null);
-  const result = await updateGroup(id, body);
+  const result = await updateGroup(guard.group, body);
   if (!result.ok) {
     return NextResponse.json(
       { error: result.error },
@@ -44,7 +44,13 @@ export async function DELETE(_request: Request, { params }: Params) {
   const guard = await requireOwnedGroup(id);
   if ("response" in guard) return guard.response;
 
-  await deleteGroup(id);
+  const result = await deleteGroup(guard.group);
+  if (!result.ok) {
+    return NextResponse.json(
+      { error: result.error },
+      { status: result.status },
+    );
+  }
 
   return NextResponse.json({ message: "Grupo eliminado" });
 }

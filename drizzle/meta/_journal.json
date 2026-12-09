@@ -85,6 +85,13 @@
       "when": 1790705787465,
       "tag": "0011_nice_wallow",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796747306639,
+      "tag": "0012_parallel_boomerang",
+      "breakpoints": true
     }
   ]
 }

@@ -41,6 +41,7 @@ export async function GET(request: Request) {
     .where(
       and(
         eq(groups.userId, userId),
+        eq(groups.isInbox, false),
         includeArchived
           ? isNotNull(groups.archivedAt)
           : isNull(groups.archivedAt),

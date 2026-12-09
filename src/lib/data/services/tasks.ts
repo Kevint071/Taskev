@@ -1,3 +1,4 @@
+import { ownedGroup } from "@/lib/data/repositories/access";
 import { recordTaskEvent } from "@/lib/data/repositories/activity";
 import {
   deleteTaskById,
@@ -47,8 +48,9 @@ export async function createTask(
 
   const lastPosition = await getLastTaskPosition(groupId);
   const created = await insertTask({
-    groupId,
     ...fields,
+    // After the spread: the caller authorized this group, not one in the body.
+    groupId,
     title,
     position: positionAtEnd(lastPosition),
   });
@@ -58,8 +60,9 @@ export async function createTask(
   return { ok: true, value: created };
 }
 
-/** `task` is the row as it was before the update. */
+/** `task` is the row as it was before the update; `userId` owns it. */
 export async function updateTask(
+  userId: string,
   task: Task,
   body: Body,
 ): Promise<MutationResult<Task>> {
@@ -95,6 +98,17 @@ export async function updateTask(
     if (updates.status !== "completada" && !("completedAt" in updates)) {
       updates.completedAt = null;
     }
+  }
+
+  if (updates.groupId === task.groupId) {
+    delete updates.groupId;
+  } else if (updates.groupId) {
+    const target = await ownedGroup(userId, updates.groupId);
+    if (!target) return fail(404, "Grupo no encontrado");
+    if (target.archivedAt) {
+      return fail(400, "No puedes mover tareas a un grupo archivado");
+    }
+    updates.position = positionAtEnd(await getLastTaskPosition(target.id));
   }
 
   updates.updatedAt = new Date();

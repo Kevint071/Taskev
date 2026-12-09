@@ -18,7 +18,7 @@ export async function PATCH(request: Request, { params }: Params) {
   if ("response" in guard) return guard.response;
 
   const body = await request.json().catch(() => null);
-  const result = await updateTask(guard.task, body);
+  const result = await updateTask(guard.userId, guard.task, body);
   if (!result.ok) {
     return NextResponse.json(
       { error: result.error },

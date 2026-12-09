@@ -21,6 +21,13 @@ test("resolveBack returns the screen the task was opened from", () => {
   });
 });
 
+test("resolveBack leads from the inbox to Hoy, which has no group page", () => {
+  assert.deepEqual(resolveBack(undefined, { ...group, isInbox: true }), {
+    href: "/",
+    label: "Hoy",
+  });
+});
+
 test("resolveBack falls back to the group when the source is missing or unknown", () => {
   const fallback = { href: "/groups/p1", label: "Mi grupo" };
   assert.deepEqual(resolveBack(undefined, group), fallback);

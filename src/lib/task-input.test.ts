@@ -89,6 +89,21 @@ test("parseTaskFields: rejects invalid values with their message", () => {
   }
 });
 
+test("parseTaskFields: groupId must be a UUID", () => {
+  const groupId = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+  assert.deepEqual(parseTaskFields({ groupId }, EMPTY), {
+    ok: true,
+    value: { groupId },
+  });
+  for (const bad of ["casa", "", null, 7, [groupId]]) {
+    assert.deepEqual(
+      parseTaskFields({ groupId: bad }, EMPTY),
+      { ok: false, error: "Grupo inválido" },
+      String(bad),
+    );
+  }
+});
+
 test("statusRuleError: completada needs full progress and a date", () => {
   assert.match(statusRuleError("completada", 90, new Date()) ?? "", /100%/);
   assert.equal(

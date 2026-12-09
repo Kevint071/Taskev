@@ -39,7 +39,7 @@ test("malformed or impossible dates are rejected", () => {
   }
 });
 
-test("create_task needs a group and a title and converts dates", () => {
+test("create_task converts dates and accepts no group (inbox)", () => {
   const parsed = parseTaskArgs(
     {
       groupId: GROUP,
@@ -60,7 +60,13 @@ test("create_task needs a group and a title and converts dates", () => {
     "2026-10-02T00:00:00.000Z",
   );
 
-  assert.equal(parseTaskArgs({ title: "Sin grupo" }, "create").ok, false);
+  for (const groupId of [undefined, null, ""]) {
+    const inbox = parseTaskArgs({ groupId, title: "Sin grupo" }, "create");
+    assert.ok(inbox.ok);
+    assert.equal(inbox.value.id, null);
+  }
+  assert.equal(parseTaskArgs({ groupId: 7 }, "create").ok, false);
+  assert.equal(parseTaskArgs({ title: "Sin tarea" }, "update").ok, false);
 });
 
 test("update_task only sends the fields present", () => {

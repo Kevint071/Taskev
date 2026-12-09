@@ -34,7 +34,7 @@ Crea la tarea ya con create_task, sin pedir confirmación, y hazlo así:
 2. Descripción: una o dos frases que aclaren qué hay que hacer y para qué o cuál es el resultado esperado. Debe aportar contexto útil, no repetir el título con otras palabras. Si el borrador no permite deducir nada más sin inventarlo, redacta solo el alcance más razonable en una frase.
 3. Prioridad (priority): elige según la urgencia e importancia que sugiera el borrador. 0 sin prioridad, 1 baja, 2 media, 3 alta, 4 o 5 crítica o bloqueante para otras cosas. Ante la duda, usa 2.
 4. Fecha límite (dueDate): solo si el borrador menciona una fecha o un plazo; si no, no la envíes.
-5. Grupo: si el borrador nombra un grupo, o hay solo uno que encaje claramente, úsalo (consulta list_groups). Si hay varios posibles, pregunta cuál antes de crear nada y ofrece los nombres.
+5. Grupo: si el borrador nombra un grupo, o hay solo uno que encaje claramente, úsalo (consulta list_groups). Si no, crea la tarea sin groupId, sin preguntar: queda en la bandeja y el usuario la ordena después.
 
 Al terminar, responde en pocas líneas con el título final, la prioridad elegida y por qué, y ofrece ajustarla si el usuario lo prefiere.`;
 

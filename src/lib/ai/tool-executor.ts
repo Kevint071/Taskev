@@ -11,6 +11,7 @@ import {
 import { STATUS_LABELS } from "@/components/group-types";
 import { ownedGroup, ownedTask } from "@/lib/data/repositories/access";
 import { getActivitySince } from "@/lib/data/repositories/activity";
+import { ensureInbox } from "@/lib/data/repositories/groups";
 import { getUserTaskOverview } from "@/lib/data/repositories/overview";
 import {
   addComment,
@@ -95,6 +96,7 @@ async function listGroups(ctx: ToolContext, args: Args): Promise<ToolOutcome> {
     .where(
       and(
         eq(groups.userId, ctx.userId),
+        eq(groups.isInbox, false),
         archived ? isNotNull(groups.archivedAt) : isNull(groups.archivedAt),
       ),
     )
@@ -204,7 +206,7 @@ const EXECUTORS: Record<string, Executor> = {
     const group = await ownedGroup(ctx.userId, args.groupId);
     if (!group) return error(GROUP_NOT_FOUND);
     const outcome = await updateGroup(
-      group.id,
+      group,
       optionalText(args, "name", "description"),
     );
     return fromMutation(outcome, (updated) => ({
@@ -217,7 +219,10 @@ const EXECUTORS: Record<string, Executor> = {
   async create_task(ctx, args) {
     const parsed = parseTaskArgs(args, "create");
     if (!parsed.ok) return error(parsed.error);
-    const group = await ownedGroup(ctx.userId, parsed.value.id);
+    const group =
+      parsed.value.id === null
+        ? await ensureInbox(ctx.userId)
+        : await ownedGroup(ctx.userId, parsed.value.id);
     if (!group) return error(GROUP_NOT_FOUND);
     const outcome = await createTask(group.id, parsed.value.body);
     return fromMutation(outcome, (task) => ({
@@ -234,7 +239,7 @@ const EXECUTORS: Record<string, Executor> = {
     if (!parsed.ok) return error(parsed.error);
     const owned = await ownedTask(ctx.userId, parsed.value.id);
     if (!owned) return error(TASK_NOT_FOUND);
-    const outcome = await updateTask(owned.task, parsed.value.body);
+    const outcome = await updateTask(ctx.userId, owned.task, parsed.value.body);
     return fromMutation(outcome, (task) => ({
       isError: false,
       result: {
@@ -272,12 +277,11 @@ const EXECUTORS: Record<string, Executor> = {
   async delete_group(ctx, args) {
     const group = await ownedGroup(ctx.userId, args.groupId);
     if (!group) return error(GROUP_NOT_FOUND);
-    await deleteGroup(group.id);
-    return {
+    return fromMutation(await deleteGroup(group), () => ({
       isError: false,
       result: { deleted: { name: group.name } },
       display: `Grupo eliminado: ${group.name}`,
-    };
+    }));
   },
 
   archive_group: (ctx, args) => setArchived(ctx, args, true),
@@ -296,7 +300,7 @@ async function setArchived(
       archived ? "El grupo ya está archivado" : "El grupo no está archivado",
     );
   }
-  const outcome = await updateGroup(group.id, { archived });
+  const outcome = await updateGroup(group, { archived });
   return fromMutation(outcome, (updated) => ({
     isError: false,
     result: { [archived ? "archived" : "unarchived"]: { name: updated.name } },

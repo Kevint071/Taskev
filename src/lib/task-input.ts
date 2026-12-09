@@ -4,6 +4,7 @@ import {
   type TaskStatus,
 } from "./constraints";
 import { blockedFromDisponible, progressEditBlock } from "./progress";
+import { isUuid } from "./uuid";
 
 /** Task fields a request body may set, already validated and normalized. */
 export type TaskFieldValues = {
@@ -15,6 +16,8 @@ export type TaskFieldValues = {
   dueDate?: Date | null;
   completedAt?: Date | null;
   pinnedToday?: boolean;
+  /** Moves the task; whether the group is usable is checked by `updateTask`. */
+  groupId?: string;
 };
 
 export type ParseResult<T> =
@@ -85,6 +88,11 @@ export function parseTaskFields(
       return { ok: false, error: "Fecha límite inválida" };
     }
     values.dueDate = dueDate;
+  }
+
+  if (body?.groupId !== undefined) {
+    if (!isUuid(body.groupId)) return { ok: false, error: "Grupo inválido" };
+    values.groupId = body.groupId;
   }
 
   if (body?.pinnedToday !== undefined) {

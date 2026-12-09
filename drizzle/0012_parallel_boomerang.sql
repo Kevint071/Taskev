@@ -1,0 +1,2 @@
+ALTER TABLE "groups" ADD COLUMN "is_inbox" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "groups_one_inbox_per_user" ON "groups" USING btree ("user_id") WHERE "groups"."is_inbox";
