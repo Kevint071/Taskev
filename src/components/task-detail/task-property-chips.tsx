@@ -38,6 +38,7 @@ export function TaskPropertyChips({
   onBlocked,
   onOpenSheet,
   inline,
+  progressFromSteps = false,
 }: {
   status: Task["status"];
   progressPct: number;
@@ -51,6 +52,8 @@ export function TaskPropertyChips({
   onBlocked: (message: string) => void;
   onOpenSheet: (sheet: SheetKey) => void;
   inline?: InlineEditors;
+  /** The task has steps, so its progress can't be set by hand. */
+  progressFromSteps?: boolean;
 }) {
   const done = status === "completada";
 
@@ -152,7 +155,9 @@ export function TaskPropertyChips({
           appearance="quiet"
           expanded={inline ? inline.open === "progress" : undefined}
           onClick={() => {
-            const blocked = progressEditBlock(status);
+            const blocked = progressFromSteps
+              ? "El avance sale de los pasos: márcalos al terminarlos."
+              : progressEditBlock(status);
             if (blocked) onBlocked(blocked);
             else toggle("progress");
           }}

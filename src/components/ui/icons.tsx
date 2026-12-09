@@ -250,6 +250,24 @@ export function MinusIcon({ className }: { className?: string } = {}) {
   );
 }
 
+export function GripIcon({ className }: { className?: string } = {}) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      className={className ?? "size-4"}
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <circle cx="7.5" cy="5" r="1.25" />
+      <circle cx="12.5" cy="5" r="1.25" />
+      <circle cx="7.5" cy="10" r="1.25" />
+      <circle cx="12.5" cy="10" r="1.25" />
+      <circle cx="7.5" cy="15" r="1.25" />
+      <circle cx="12.5" cy="15" r="1.25" />
+    </svg>
+  );
+}
+
 export function BackIcon({ className }: { className?: string } = {}) {
   return (
     <svg

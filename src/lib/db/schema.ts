@@ -109,6 +109,24 @@ export const taskComments = pgTable("task_comments", {
     .defaultNow(),
 });
 
+/** A checklist item; when a task has any, its progress is derived from them. */
+export const taskSteps = pgTable(
+  "task_steps",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    done: boolean("done").notNull().default(false),
+    position: doublePrecision("position").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("task_steps_task_id_idx").on(table.taskId)],
+);
+
 export const taskEventTypeEnum = pgEnum("task_event_type", [
   "task_created",
   "status_changed",

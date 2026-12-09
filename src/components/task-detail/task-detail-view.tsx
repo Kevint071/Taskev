@@ -13,6 +13,7 @@ import { CommentComposer } from "./comment-composer";
 import { CommentLog } from "./comment-log";
 import { DescriptionField } from "./description-field";
 import { useFlash } from "./flash-wrap";
+import { StepList } from "./step-list";
 import { TaskNavBar } from "./task-nav-bar";
 import { TaskPropertyChips } from "./task-property-chips";
 import {
@@ -25,12 +26,14 @@ import type { LocalTask, TaskUpdates } from "./task-types";
 import { TitleField } from "./title-field";
 import { useDeferredSave } from "./use-deferred-save";
 import { useTaskComments } from "./use-task-comments";
+import { useTaskSteps } from "./use-task-steps";
 
 export function TaskDetailView({
   task,
   queue,
   back,
   onUpdate,
+  onDerived,
   onComplete,
   onBlocked,
   onDelete,
@@ -40,6 +43,8 @@ export function TaskDetailView({
   /** Where the top-left arrow leads (usually the task's group). */
   back?: { href: string; label: string };
   onUpdate: (updates: TaskUpdates) => void;
+  /** Applies on screen what the server already derives (progress from steps). */
+  onDerived: (updates: TaskUpdates) => void;
   /** Completes in one gesture; `task` carries the values on screen. */
   onComplete: (task: LocalTask) => void;
   onBlocked: (message: string) => void;
@@ -47,6 +52,8 @@ export function TaskDetailView({
   onDelete?: () => void;
 }) {
   const { comments, addComment } = useTaskComments(task, queue);
+  const { steps, addStep, toggleStep, renameStep, moveStep, deleteStep } =
+    useTaskSteps(task, queue, onDerived);
   const { flash, bumpFlash } = useFlash();
   const sheet = usePropertySheet();
   const [progressDraft, setProgressDraft] = useState(task.progressPct);
@@ -161,6 +168,7 @@ export function TaskDetailView({
             onComplete={completeTask}
             onBlocked={onBlocked}
             onOpenSheet={sheet.show}
+            progressFromSteps={steps.length > 0}
             inline={
               sheet.wide
                 ? {
@@ -194,6 +202,18 @@ export function TaskDetailView({
             onUpdate({ description });
             bumpFlash("description");
           }}
+        />
+
+        <StepList
+          steps={steps}
+          onAdd={addStep}
+          onToggle={toggleStep}
+          onRename={renameStep}
+          onMove={moveStep}
+          onDelete={deleteStep}
+          onComplete={
+            steps.length > 0 && readyToComplete ? completeTask : undefined
+          }
         />
 
         <CommentLog comments={comments} />

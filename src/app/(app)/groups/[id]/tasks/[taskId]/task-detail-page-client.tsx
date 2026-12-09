@@ -108,6 +108,7 @@ export function TaskDetailPageClient({
         queue={queue}
         back={back}
         onUpdate={updateTask}
+        onDerived={applyLocal}
         onComplete={complete}
         onBlocked={showToast}
         onDelete={handleDelete}

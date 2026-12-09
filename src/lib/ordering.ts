@@ -23,3 +23,12 @@ export function positionBetween(
 export function renormalizedPositions(count: number): number[] {
   return Array.from({ length: count }, (_, i) => (i + 1) * POSITION_GAP);
 }
+
+/** A copy of `list` with the item at `from` moved to index `to`. */
+export function moveItem<T>(list: T[], from: number, to: number): T[] {
+  const target = Math.min(Math.max(to, 0), list.length - 1);
+  if (from === target || !(from in list)) return list;
+  const next = [...list];
+  next.splice(target, 0, ...next.splice(from, 1));
+  return next;
+}

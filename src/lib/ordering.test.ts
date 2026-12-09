@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  moveItem,
   positionAtEnd,
   positionBetween,
   renormalizedPositions,
@@ -46,4 +47,17 @@ test("positionBetween: repeated inserts at the same point keep narrowing without
 test("renormalizedPositions: evenly spaced and strictly increasing", () => {
   const positions = renormalizedPositions(5);
   assert.deepEqual(positions, [1000, 2000, 3000, 4000, 5000]);
+});
+
+test("moveItem: moves forward, backward and clamps the target", () => {
+  assert.deepEqual(moveItem(["a", "b", "c"], 0, 2), ["b", "c", "a"]);
+  assert.deepEqual(moveItem(["a", "b", "c"], 2, 0), ["c", "a", "b"]);
+  assert.deepEqual(moveItem(["a", "b", "c"], 1, 9), ["a", "c", "b"]);
+  assert.deepEqual(moveItem(["a", "b", "c"], 0, -3), ["a", "b", "c"]);
+});
+
+test("moveItem: an index outside the list changes nothing", () => {
+  const list = ["a", "b"];
+  assert.equal(moveItem(list, 5, 0), list);
+  assert.equal(moveItem(list, 1, 1), list);
 });

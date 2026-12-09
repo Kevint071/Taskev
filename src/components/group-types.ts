@@ -46,6 +46,14 @@ export type TaskComment = {
   createdAt: string;
 };
 
+export type TaskStep = {
+  id: string;
+  taskId: string;
+  title: string;
+  done: boolean;
+  createdAt: string;
+};
+
 export const STATUS_LABELS: Record<Task["status"], string> = {
   disponible: "Disponible",
   en_curso: "En curso",
