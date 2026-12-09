@@ -6,7 +6,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FormError } from "@/components/ui/field";
-import { LockIcon, LogOutIcon, TrashIcon } from "@/components/ui/icons";
+import { LockIcon, TrashIcon } from "@/components/ui/icons";
 import { Toast, type ToastState } from "@/components/ui/toast";
 import { PasswordSection } from "./password-section";
 
@@ -101,7 +101,6 @@ export function AccountSection({
   }
 
   return (
-    // Toast and dialog stay outside the list, or divide-y draws extra lines.
     <>
       <Toast toast={toast} onDismiss={() => setToast(null)} />
       {changingPassword ? (
@@ -132,19 +131,6 @@ export function AccountSection({
                 Cambiar<span className="sr-only"> contraseña</span>
               </Button>
             </Row>
-            <Row
-              icon={<LogOutIcon className="size-5" />}
-              title="Sesión"
-              description="Iniciada en este dispositivo."
-            >
-              <Button size="sm" onClick={() => signOut({ callbackUrl: "/" })}>
-                Cerrar sesión
-              </Button>
-            </Row>
-          </ul>
-
-          {/* Set apart so it is never mistaken for an everyday action. */}
-          <ul className="mt-6 border-t border-line pt-2">
             <Row
               danger
               icon={<TrashIcon className="size-5" />}
