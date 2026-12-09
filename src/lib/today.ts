@@ -5,6 +5,7 @@ import {
 } from "./relevance";
 
 export const SUGGESTIONS_LIMIT = 3;
+export const UPCOMING_LIMIT = 5;
 
 /**
  * Due dates are stored as UTC midnight of the chosen calendar day, so "today"
@@ -53,6 +54,8 @@ export type TodayPlan<T> = {
   planned: T[];
   /** Offered only while `planned` is empty. */
   suggestions: T[];
+  /** The next most relevant group tasks after `suggestions`: "Próximas". */
+  upcoming: T[];
   /** Open inbox tasks not already planned: "Por ordenar". */
   inbox: T[];
   completedToday: number;
@@ -98,13 +101,22 @@ export function buildTodayPlan<T extends PlanTask>(
       return compareByRelevance(a, b);
     });
 
+  // Workable group tasks not already planned, most relevant first.
+  const ranked = open
+    .filter(
+      ({ task, due }) =>
+        !task.inbox &&
+        isActionable(task.status) &&
+        !task.pinnedToday &&
+        (due === null || due > todayKey),
+    )
+    .sort(compareByRelevance);
   const suggestions =
-    planned.length > 0
-      ? []
-      : open
-          .filter(({ task }) => !task.inbox && isActionable(task.status))
-          .sort(compareByRelevance)
-          .slice(0, SUGGESTIONS_LIMIT);
+    planned.length > 0 ? [] : ranked.slice(0, SUGGESTIONS_LIMIT);
+  const upcoming = ranked.slice(
+    suggestions.length,
+    suggestions.length + UPCOMING_LIMIT,
+  );
 
   const inbox = open
     .filter(
@@ -127,6 +139,7 @@ export function buildTodayPlan<T extends PlanTask>(
   return {
     planned: unwrap(planned),
     suggestions: unwrap(suggestions),
+    upcoming: unwrap(upcoming),
     inbox: unwrap(inbox),
     completedToday,
   };

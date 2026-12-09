@@ -241,6 +241,22 @@ export function TodayBoard({
         )}
       </Section>
 
+      {plan.upcoming.length > 0 && (
+        <Section title="Próximas" count={plan.upcoming.length}>
+          <ul className={FLAT_TASK_LIST}>
+            {plan.upcoming.map((task) =>
+              row(
+                task,
+                <RowMenu
+                  title={task.title}
+                  when={[{ kind: "today", onSelect: () => pin(task) }]}
+                />,
+              ),
+            )}
+          </ul>
+        </Section>
+      )}
+
       {plan.inbox.length > 0 && (
         <Section title="Por ordenar" count={plan.inbox.length}>
           <ul className={FLAT_TASK_LIST}>

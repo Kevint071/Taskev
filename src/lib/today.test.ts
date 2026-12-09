@@ -39,6 +39,7 @@ test("no tasks: every section is empty", () => {
   assert.deepEqual(buildTodayPlan([], TODAY), {
     planned: [],
     suggestions: [],
+    upcoming: [],
     inbox: [],
     completedToday: 0,
   });
@@ -100,6 +101,23 @@ test("suggestions: up to three workable group tasks by relevance", () => {
     TODAY,
   );
   assert.deepEqual(ids(plan.suggestions), ["high", "soon", "mid"]);
+  assert.deepEqual(ids(plan.upcoming), ["low"]);
+});
+
+test("upcoming: next workable group tasks by relevance, never planned", () => {
+  const plan = buildTodayPlan(
+    [
+      task("pinned", { pinnedToday: true, priority: "9" }),
+      task("due", { due: "2026-09-16", priority: "9" }),
+      task("low", { priority: "1" }),
+      task("high", { priority: "5" }),
+      task("blocked", { priority: "99", status: "bloqueada" }),
+      task("captured", { priority: "99", inbox: true }),
+    ],
+    TODAY,
+  );
+  assert.deepEqual(plan.suggestions, []);
+  assert.deepEqual(ids(plan.upcoming), ["high", "low"]);
 });
 
 test("inbox lists open captures newest first, never twice with planned", () => {
