@@ -24,6 +24,7 @@ export function BottomSheet({
   title,
   onClose,
   showClose = true,
+  action,
   children,
 }: {
   open: boolean;
@@ -31,6 +32,8 @@ export function BottomSheet({
   onClose: () => void;
   /** Whether the title bar shows a close button; drag and backdrop still close. */
   showClose?: boolean;
+  /** Extra title bar button, left of the close one. */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -154,16 +157,19 @@ export function BottomSheet({
             <h2 id={titleId} className="text-[17px] leading-6 font-semibold">
               {title}
             </h2>
-            {showClose ? (
-              <button
-                type="button"
-                aria-label="Cerrar"
-                onClick={onClose}
-                className="-mr-2 flex size-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-sunken hover:text-ink"
-              >
-                <CloseIcon />
-              </button>
-            ) : null}
+            <div className="-mr-2 flex items-center gap-1">
+              {action}
+              {showClose ? (
+                <button
+                  type="button"
+                  aria-label="Cerrar"
+                  onClick={onClose}
+                  className="flex size-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-sunken hover:text-ink"
+                >
+                  <CloseIcon />
+                </button>
+              ) : null}
+            </div>
           </div>
         </div>
         <div className="overflow-y-auto px-4 pt-1 pb-[max(1.25rem,env(safe-area-inset-bottom))]">

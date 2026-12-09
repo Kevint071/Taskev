@@ -74,12 +74,6 @@ export function daysBetweenUtc(
   return Math.round((date.getTime() - from.getTime()) / MS_PER_DAY);
 }
 
-/** First Monday strictly after `date`. */
-export function nextMondayUtc(date: Date): Date {
-  const weekday = (date.getUTCDay() + 6) % 7; // Monday = 0
-  return addDaysUtc(date, 7 - weekday);
-}
-
 const monthYearFormat = new Intl.DateTimeFormat("es", {
   month: "long",
   year: "numeric",

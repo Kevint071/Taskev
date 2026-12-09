@@ -6,7 +6,6 @@ import {
   buildMonthGrid,
   daysBetweenUtc,
   isSameUtcDay,
-  nextMondayUtc,
   utcMidnight,
 } from "./calendar";
 
@@ -50,29 +49,4 @@ test("daysBetweenUtc counts whole calendar days, signed", () => {
   assert.equal(daysBetweenUtc(utcMidnight(2026, 8, 24), from), 5);
   assert.equal(daysBetweenUtc(from, from), 0);
   assert.equal(daysBetweenUtc(utcMidnight(2026, 8, 17), from), -2);
-});
-
-test("nextMondayUtc is always strictly after the given day", () => {
-  // Sat 19 Sep 2026 -> Mon 21 Sep; Mon 21 -> Mon 28; Sun 20 -> Mon 21
-  assert.equal(
-    isSameUtcDay(
-      nextMondayUtc(utcMidnight(2026, 8, 19)),
-      utcMidnight(2026, 8, 21),
-    ),
-    true,
-  );
-  assert.equal(
-    isSameUtcDay(
-      nextMondayUtc(utcMidnight(2026, 8, 21)),
-      utcMidnight(2026, 8, 28),
-    ),
-    true,
-  );
-  assert.equal(
-    isSameUtcDay(
-      nextMondayUtc(utcMidnight(2026, 8, 20)),
-      utcMidnight(2026, 8, 21),
-    ),
-    true,
-  );
 });

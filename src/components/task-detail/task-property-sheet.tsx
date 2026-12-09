@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { TrashIcon } from "@/components/ui/icons";
 import { useMediaQuery } from "@/components/ui/use-media-query";
 import {
   CompleteSuggestion,
@@ -154,7 +155,25 @@ export function TaskPropertySheet({
   onMarkComplete: () => void;
 }) {
   return (
-    <BottomSheet open={open} title={SHEET_TITLES[sheet]} onClose={onClose}>
+    <BottomSheet
+      open={open}
+      title={SHEET_TITLES[sheet]}
+      onClose={onClose}
+      action={
+        sheet === "due" &&
+        dueDate && (
+          <button
+            type="button"
+            aria-label="Quitar fecha"
+            title="Quitar fecha"
+            onClick={() => onPickDue(null)}
+            className="flex size-9 items-center justify-center rounded-full text-danger transition-colors hover:bg-danger/10"
+          >
+            <TrashIcon className="size-4.5" />
+          </button>
+        )
+      }
+    >
       {open && sheet === "due" && (
         <DuePicker value={dueDate} onPick={onPickDue} />
       )}

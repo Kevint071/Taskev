@@ -9,13 +9,7 @@ import {
 } from "react";
 import { CalendarPanel } from "@/components/ui/calendar-panel";
 import { MinusIcon, PlusIcon } from "@/components/ui/icons";
-import {
-  addDaysUtc,
-  daysBetweenUtc,
-  isSameUtcDay,
-  nextMondayUtc,
-  todayUtcMidnight,
-} from "@/lib/calendar";
+import { addDaysUtc, isSameUtcDay, todayUtcMidnight } from "@/lib/calendar";
 import { formatDueDateWithWeekday, formatPriority } from "@/lib/format";
 import {
   clampProgress,
@@ -27,11 +21,6 @@ import {
 
 const pillClass =
   "inline-flex h-8 shrink-0 items-center rounded-full border border-line-strong bg-raised px-3 text-meta font-medium transition-colors hover:bg-surface";
-
-const weekdayFormat = new Intl.DateTimeFormat("es", {
-  weekday: "short",
-  timeZone: "UTC",
-});
 
 /* ---------------------------------------------------------------- Avance */
 
@@ -155,151 +144,57 @@ export function ProgressSegments({
 
 /* ------------------------------------------------------------------ Fecha */
 
-const STRIP_DAYS = 21;
-const STRIP_MAX_DAYS = 60;
-
 export function DuePicker({
   value,
   onPick,
 }: {
   value: string | null;
-  onPick: (date: Date | null) => void;
+  onPick: (date: Date) => void;
 }) {
-  const [calendarOpen, setCalendarOpen] = useState(false);
-  const stripRef = useRef<HTMLDivElement>(null);
-  const selectedRef = useRef<HTMLButtonElement>(null);
-
   const today = todayUtcMidnight();
   const selected = value ? new Date(value) : null;
-  const selectedOffset = selected ? daysBetweenUtc(selected, today) : null;
 
-  // The strip range is fixed on first render so tapping a day never shifts it.
-  const [range] = useState(() => {
-    const start = Math.min(0, selectedOffset ?? 0);
-    const end = Math.min(
-      start + STRIP_MAX_DAYS - 1,
-      Math.max(STRIP_DAYS - 1, (selectedOffset ?? 0) + 3),
-    );
-    return { start, end };
-  });
-  const days: Date[] = [];
-  for (let o = range.start; o <= range.end; o++) {
-    days.push(addDaysUtc(today, o));
-  }
-
-  useEffect(() => {
-    const strip = stripRef.current;
-    const tile = selectedRef.current;
-    if (!strip || !tile) return;
-    strip.scrollLeft =
-      tile.offsetLeft - strip.clientWidth / 2 + tile.offsetWidth / 2;
-  }, []);
-
-  const tomorrow = addDaysUtc(today, 1);
-  const monday = nextMondayUtc(today);
-  const shortcuts: { key: string; label: string; date: Date }[] = [
-    { key: "tomorrow", label: "Mañana", date: tomorrow },
-    ...(isSameUtcDay(monday, tomorrow)
-      ? []
-      : [{ key: "monday", label: "Lunes", date: monday }]),
-    { key: "week", label: "En una semana", date: addDaysUtc(today, 7) },
+  const shortcuts = [
+    { label: "Hoy", date: today },
+    { label: "Mañana", date: addDaysUtc(today, 1) },
+    { label: "En una semana", date: addDaysUtc(today, 7) },
   ];
 
   return (
     <div className="flex flex-col gap-3">
-      {/* biome-ignore lint/a11y/useSemanticElements: a <fieldset> can't be a horizontal scroller */}
-      <div
-        ref={stripRef}
-        role="group"
-        aria-label="Elegir otro día"
-        className="-mx-4 flex gap-1 overflow-x-auto px-4 scrollbar-none [&::-webkit-scrollbar]:hidden"
-      >
-        {days.map((day, i) => {
-          const offset = range.start + i;
-          const isSelected = selectedOffset === offset;
-          const isToday = offset === 0;
-          const between =
-            selectedOffset !== null &&
-            offset > Math.min(0, selectedOffset) &&
-            offset < Math.max(0, selectedOffset);
+      <div className="grid grid-cols-3 gap-2">
+        {shortcuts.map((s) => {
+          const active = selected !== null && isSameUtcDay(s.date, selected);
           return (
             <button
-              key={day.toISOString()}
-              ref={isSelected ? selectedRef : undefined}
+              key={s.label}
               type="button"
-              aria-pressed={isSelected}
-              aria-label={`${formatDueDateWithWeekday(day)}${isToday ? ", hoy" : ""}`}
-              onClick={() => onPick(day)}
-              className={`relative flex h-14 w-11 shrink-0 flex-col items-center justify-center gap-px rounded-xl border transition-colors ${
-                isSelected
-                  ? "border-accent bg-accent text-accent-ink"
-                  : between
-                    ? "border-transparent bg-accent-soft"
-                    : "border-line bg-raised hover:bg-surface"
+              aria-pressed={active}
+              onClick={() => onPick(s.date)}
+              className={`flex flex-col items-center gap-0.5 rounded-xl border px-1 py-2 transition-[background-color,border-color,scale] duration-150 active:scale-[0.97] ${
+                active
+                  ? "border-accent bg-accent-soft text-accent"
+                  : "border-line bg-surface hover:border-line-strong hover:bg-sunken"
               }`}
             >
-              <small
-                className={`text-[0.75rem] leading-3.5 ${
-                  isSelected ? "opacity-75" : "text-muted"
-                }`}
+              <span className="text-meta font-semibold">{s.label}</span>
+              <span
+                className={`tabular text-[0.75rem] leading-4 ${active ? "" : "text-muted"}`}
               >
-                {weekdayFormat.format(day).replace(".", "")}
-              </small>
-              <b className="tabular text-[16px] leading-5 font-semibold">
-                {day.getUTCDate()}
-              </b>
-              {isToday && (
-                <span
-                  aria-hidden="true"
-                  className={`absolute bottom-1 size-0.75 rounded-full ${
-                    isSelected ? "bg-accent-ink" : "bg-accent"
-                  }`}
-                />
-              )}
+                {formatDueDateWithWeekday(s.date)}
+              </span>
             </button>
           );
         })}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {shortcuts.map((s) => (
-          <button
-            key={s.key}
-            type="button"
-            onClick={() => onPick(s.date)}
-            className={pillClass}
-          >
-            {s.label}
-          </button>
-        ))}
-        <button
-          type="button"
-          aria-expanded={calendarOpen}
-          onClick={() => setCalendarOpen((o) => !o)}
-          className={`${pillClass} ${calendarOpen ? "border-accent text-accent" : ""}`}
-        >
-          Elegir fecha
-        </button>
-        {selected && (
-          <button
-            type="button"
-            onClick={() => onPick(null)}
-            className={`${pillClass} text-muted`}
-          >
-            Quitar fecha
-          </button>
-        )}
-      </div>
-
-      {calendarOpen && (
-        <CalendarPanel
-          flat
-          selected={selected}
-          onSelect={(date) => onPick(date)}
-          className="w-full"
-          bodyClassName="w-full"
-        />
-      )}
+      <CalendarPanel
+        flat
+        selected={selected}
+        onSelect={onPick}
+        className="w-full"
+        bodyClassName="w-full"
+      />
     </div>
   );
 }
