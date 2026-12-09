@@ -1,6 +1,8 @@
 import { useRef } from "react";
 import {
+  PASSWORD_VIEW,
   SETTINGS_PATH,
+  SETTINGS_VIEW_PARAM,
   type SettingsTab,
   settingsHref,
 } from "@/lib/settings-tabs";
@@ -37,5 +39,35 @@ export function useSettingsNavigation(section: SettingsTab | null) {
     window.history.replaceState(null, "", settingsHref(tab));
   }
 
-  return { openSection, backToIndex, selectTab };
+  const pushedPassword = useRef(false);
+
+  function openPassword() {
+    pushedPassword.current = true;
+    window.history.pushState(
+      null,
+      "",
+      `${settingsHref("cuenta")}&${SETTINGS_VIEW_PARAM}=${PASSWORD_VIEW}`,
+    );
+    window.scrollTo(0, 0);
+  }
+
+  function closePassword() {
+    // A save can finish after the person already left the screen.
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has(SETTINGS_VIEW_PARAM)) return;
+    if (pushedPassword.current) {
+      pushedPassword.current = false;
+      window.history.back();
+      return;
+    }
+    window.history.replaceState(null, "", settingsHref("cuenta"));
+  }
+
+  return {
+    openSection,
+    backToIndex,
+    selectTab,
+    openPassword,
+    closePassword,
+  };
 }

@@ -25,12 +25,6 @@ export const SETTINGS_ICONS: Record<SettingsTab, ReactNode> = {
       <path d="M10 3.5v13a6.5 6.5 0 0 0 0-13Z" fill="currentColor" />
     </svg>
   ),
-  seguridad: (
-    <svg {...iconProps} aria-hidden="true">
-      <path d="M10 2.8 4.5 5v4.6c0 3.4 2.3 6.2 5.5 7.6 3.2-1.4 5.5-4.2 5.5-7.6V5Z" />
-      <path d="m7.6 10 1.7 1.7 3.2-3.4" />
-    </svg>
-  ),
   asistente: (
     <svg {...iconProps} aria-hidden="true">
       <path d="M9 3.5 10.4 7.6 14.5 9 10.4 10.4 9 14.5 7.6 10.4 3.5 9 7.6 7.6Z" />
@@ -49,7 +43,6 @@ export const SETTINGS_ICONS: Record<SettingsTab, ReactNode> = {
 const SETTINGS_TONES: Record<SettingsTab, string> = {
   perfil: "var(--accent)",
   apariencia: "var(--status-paused)",
-  seguridad: "var(--status-done)",
   asistente: "var(--status-progress)",
   cuenta: "var(--status-open)",
 };

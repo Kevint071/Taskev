@@ -2,15 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   isStrongPassword,
-  passwordChecks,
+  passwordNextStep,
   passwordRules,
 } from "./password-checks";
-
-function passed(input: Parameters<typeof passwordChecks>[0]) {
-  return passwordChecks(input)
-    .filter((check) => check.ok)
-    .map((check) => check.id);
-}
 
 function rulesMet(password: string) {
   return passwordRules(password)
@@ -42,35 +36,31 @@ test("isStrongPassword needs every rule", () => {
   assert.equal(isStrongPassword("1234567890!"), false); // no letter
 });
 
-test("passwordChecks starts with nothing met", () => {
-  assert.deepEqual(passed({ current: "", next: "", confirm: "" }), []);
+test("the length rule counts up while it is short", () => {
+  const length = (password: string) => passwordRules(password)[0];
+  assert.equal(length("").short, "Mín. 10");
+  assert.equal(length("abcdefgh").short, "8/10");
+  assert.equal(length("abcdefghijkl").short, "Mín. 10");
 });
 
-test("passwordChecks lists the rules first, then different and match", () => {
-  assert.deepEqual(
-    passwordChecks({ current: "", next: "", confirm: "" }).map((c) => c.id),
-    ["length", "letter", "number", "special", "different", "match"],
+const step = (current: string, next: string, confirm: string) =>
+  passwordNextStep({ current, next, confirm });
+
+test("passwordNextStep asks for one thing at a time", () => {
+  assert.equal(step("", "", ""), "Escribe tu contraseña actual");
+  assert.equal(step("old", "", ""), "Escribe tu nueva contraseña");
+  assert.equal(
+    step("same-pass-1", "same-pass-1", "other"),
+    "Usa una contraseña diferente a la actual",
   );
+  assert.equal(step("old", "new-pass-1!", ""), "Repite tu nueva contraseña");
+  assert.equal(
+    step("old", "new-pass-1!", "other"),
+    "Las contraseñas no coinciden",
+  );
+  assert.equal(step("old", "new-pass-1!", "new-pass-1!"), null);
 });
 
-test("passwordChecks rejects reusing the current password", () => {
-  assert.deepEqual(
-    passed({
-      current: "same-pass-1",
-      next: "same-pass-1",
-      confirm: "same-pass-1",
-    }),
-    ["length", "letter", "number", "special", "match"],
-  );
-});
-
-test("passwordChecks passes a valid, confirmed new password", () => {
-  assert.deepEqual(
-    passed({
-      current: "old-pass",
-      next: "new-pass-1!",
-      confirm: "new-pass-1!",
-    }),
-    ["length", "letter", "number", "special", "different", "match"],
-  );
+test("passwordNextStep leaves the four rules to the checks", () => {
+  assert.equal(step("old", "abc", ""), null);
 });

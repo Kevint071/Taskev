@@ -17,6 +17,6 @@ test("parseSettingsSection returns null for missing or unknown values", () => {
 });
 
 test("settingsHref builds the query link", () => {
-  assert.equal(settingsHref("seguridad"), "/settings?seccion=seguridad");
+  assert.equal(settingsHref("cuenta"), "/settings?seccion=cuenta");
   assert.equal(settingsHref("asistente"), "/settings?seccion=asistente");
 });

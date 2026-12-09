@@ -7,16 +7,17 @@ import { PageHeader } from "@/components/ui/panel";
 import type { Provider } from "@/lib/ai/provider";
 import {
   DEFAULT_SETTINGS_TAB,
+  PASSWORD_VIEW,
   parseSettingsSection,
   SETTINGS_TAB_PARAM,
   SETTINGS_TABS,
+  SETTINGS_VIEW_PARAM,
   type SettingsTab,
 } from "@/lib/settings-tabs";
 import { AccountSection } from "./sections/account-section";
 import { AppearanceSection } from "./sections/appearance-section";
 import { AssistantSection } from "./sections/assistant-section";
 import type { KeyStatus } from "./sections/key-providers";
-import { PasswordSection } from "./sections/password-section";
 import { ProfileSection } from "./sections/profile-section";
 import { SettingsIndex } from "./settings-index";
 import { SettingsTabBar } from "./settings-tab-bar";
@@ -39,15 +40,25 @@ export function SettingsView({
   const searchParams = useSearchParams();
   const section = parseSettingsSection(searchParams.get(SETTINGS_TAB_PARAM));
   const active = section ?? DEFAULT_SETTINGS_TAB;
-  const { openSection, backToIndex, selectTab } =
+  const { openSection, backToIndex, selectTab, openPassword, closePassword } =
     useSettingsNavigation(section);
+  const changingPassword =
+    section === "cuenta" &&
+    searchParams.get(SETTINGS_VIEW_PARAM) === PASSWORD_VIEW;
 
   const panels: Record<SettingsTab, ReactNode> = {
     perfil: <ProfileSection email={email} name={name} />,
     apariencia: <AppearanceSection />,
-    seguridad: <PasswordSection />,
     asistente: <AssistantSection keys={aiKeys} />,
-    cuenta: <AccountSection email={email} />,
+    cuenta: (
+      <AccountSection
+        email={email}
+        name={name}
+        changingPassword={changingPassword}
+        onOpenPassword={openPassword}
+        onClosePassword={closePassword}
+      />
+    ),
   };
 
   return (
@@ -79,8 +90,13 @@ export function SettingsView({
               section === null ? "max-md:hidden" : ""
             }`}
           >
-            {/* Phones only: on desktop the active tab already names the section. */}
-            <header className="mb-5 flex flex-col gap-2 md:hidden">
+            {/* Phones only: on desktop the active tab already names the section.
+                An inner screen brings its own back button and title. */}
+            <header
+              className={`mb-5 flex flex-col gap-2 md:hidden ${
+                tab.value === "cuenta" && changingPassword ? "hidden" : ""
+              }`}
+            >
               <button
                 type="button"
                 onClick={backToIndex}

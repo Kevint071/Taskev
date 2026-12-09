@@ -52,36 +52,3 @@ export function Saved({ message }: { message: string | null }) {
     </output>
   );
 }
-
-/** A card row with an icon tile, a title and a short line, plus an action. */
-export function ActionRow({
-  icon,
-  title,
-  description,
-  tone = "default",
-  children,
-}: {
-  icon: ReactNode;
-  title: string;
-  description: string;
-  tone?: "default" | "danger";
-  children: ReactNode;
-}) {
-  const danger = tone === "danger";
-  return (
-    <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-4 p-5 sm:grid-cols-[auto_1fr_auto]">
-      <span
-        className={`flex size-9 items-center justify-center rounded-xl ${
-          danger ? "bg-danger/10 text-danger" : "bg-sunken text-muted"
-        }`}
-      >
-        {icon}
-      </span>
-      <div className="min-w-0">
-        <p className={`font-medium ${danger ? "text-danger" : ""}`}>{title}</p>
-        <p className="text-meta text-muted">{description}</p>
-      </div>
-      {children}
-    </div>
-  );
-}

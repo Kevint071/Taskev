@@ -1,9 +1,4 @@
-export type SettingsTab =
-  | "perfil"
-  | "apariencia"
-  | "seguridad"
-  | "asistente"
-  | "cuenta";
+export type SettingsTab = "perfil" | "apariencia" | "asistente" | "cuenta";
 
 export const SETTINGS_TABS: {
   value: SettingsTab;
@@ -17,11 +12,6 @@ export const SETTINGS_TABS: {
     description: "Tema claro, oscuro o del sistema",
   },
   {
-    value: "seguridad",
-    label: "Seguridad",
-    description: "Contraseña de acceso",
-  },
-  {
     value: "asistente",
     label: "Asistente IA",
     description: "Tus API keys de Gemini, Groq, OpenRouter y GitHub Copilot",
@@ -29,11 +19,15 @@ export const SETTINGS_TABS: {
   {
     value: "cuenta",
     label: "Cuenta",
-    description: "Cerrar sesión o eliminar la cuenta",
+    description: "Contraseña, sesión y eliminar la cuenta",
   },
 ];
 
 export const SETTINGS_PATH = "/settings";
+
+/** A screen one level inside a section, kept in the URL so "back" works. */
+export const SETTINGS_VIEW_PARAM = "vista";
+export const PASSWORD_VIEW = "contrasena";
 
 export const SETTINGS_TAB_PARAM = "seccion";
 
