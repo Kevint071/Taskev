@@ -1,14 +1,48 @@
 "use client";
 
 import { signOut } from "next-auth/react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FormError } from "@/components/ui/field";
-import { ChevronRightIcon, LogOutIcon } from "@/components/ui/icons";
+import { LockIcon, LogOutIcon, TrashIcon } from "@/components/ui/icons";
 import { Toast, type ToastState } from "@/components/ui/toast";
 import { PasswordSection } from "./password-section";
+
+function Row({
+  icon,
+  title,
+  description,
+  danger = false,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  description: string;
+  danger?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-3.5 gap-y-2 py-4">
+      <span
+        aria-hidden="true"
+        className={`flex size-10 shrink-0 items-center justify-center rounded-xl border ${
+          danger
+            ? "border-danger/25 bg-danger/10 text-danger"
+            : "border-line bg-raised text-muted"
+        }`}
+      >
+        {icon}
+      </span>
+      <div className="min-w-36 flex-1">
+        <p className="font-semibold">{title}</p>
+        <p className="text-meta text-muted">{description}</p>
+      </div>
+      <div className="ml-auto">{children}</div>
+    </li>
+  );
+}
 
 export function AccountSection({
   email,
@@ -50,13 +84,14 @@ export function AccountSection({
   async function handleDelete() {
     setPending(true);
     setError(null);
+    // Offline, fetch rejects: without the catch the dialog stays pending.
     const res = await fetch("/api/account", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ confirmEmail: email }),
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
+    }).catch(() => null);
+    if (!res?.ok) {
+      const data = (await res?.json().catch(() => null)) ?? {};
       setPending(false);
       setOpen(false);
       setError(data.error ?? "No se pudo eliminar la cuenta");
@@ -76,64 +111,56 @@ export function AccountSection({
           onSaved={handlePasswordSaved}
         />
       ) : (
-        <div className="divide-y divide-line">
-          <section className="flex flex-wrap items-center gap-x-4 gap-y-5 pb-7">
+        <div>
+          <section className="flex items-center gap-4 pb-6">
             <Avatar identity={name || email} className="size-14 text-lg" />
             <div className="min-w-0 flex-1">
               <h3 className="truncate text-section font-semibold">
                 {name || email}
               </h3>
-              <p className="truncate text-muted">
-                {name ? email : "Sesión iniciada en este dispositivo"}
-              </p>
+              {name ? <p className="truncate text-muted">{email}</p> : null}
             </div>
-            <Button
-              onClick={() => signOut({ callbackUrl: "/" })}
-              className="w-full sm:w-auto"
-            >
-              <LogOutIcon className="size-4" />
-              Cerrar sesión
-            </Button>
           </section>
 
-          <div className="py-3">
-            <button
-              ref={passwordOption}
-              type="button"
-              onClick={onOpenPassword}
-              className="-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-3 rounded-xl px-3 py-4 text-left transition-colors hover:bg-raised active:bg-raised"
+          <ul className="divide-y divide-line border-t border-line">
+            <Row
+              icon={<LockIcon className="size-5" />}
+              title="Contraseña"
+              description="La que usas para entrar en Taskev."
             >
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium">Cambiar contraseña</span>
-                <span className="block text-meta text-muted">
-                  La que usas para entrar en Taskev.
-                </span>
-              </span>
-              <ChevronRightIcon className="text-muted" />
-            </button>
-          </div>
+              <Button ref={passwordOption} size="sm" onClick={onOpenPassword}>
+                Cambiar<span className="sr-only"> contraseña</span>
+              </Button>
+            </Row>
+            <Row
+              icon={<LogOutIcon className="size-5" />}
+              title="Sesión"
+              description="Iniciada en este dispositivo."
+            >
+              <Button size="sm" onClick={() => signOut({ callbackUrl: "/" })}>
+                Cerrar sesión
+              </Button>
+            </Row>
+          </ul>
 
-          <section className="flex flex-wrap items-center gap-x-6 gap-y-4 pt-7">
-            <div className="min-w-0 flex-1 basis-64">
-              <h3 className="font-medium">Eliminar cuenta</h3>
-              <p className="text-meta text-muted">
-                Borra tu cuenta y todos tus grupos, tareas y comentarios. No se
-                puede deshacer.
-              </p>
-            </div>
-            <Button
-              variant="danger"
-              onClick={() => setOpen(true)}
-              className="w-full sm:w-auto"
+          {/* Set apart so it is never mistaken for an everyday action. */}
+          <ul className="mt-6 border-t border-line pt-2">
+            <Row
+              danger
+              icon={<TrashIcon className="size-5" />}
+              title="Eliminar cuenta"
+              description="Borra tu cuenta y todos tus grupos, tareas y comentarios. No se puede deshacer."
             >
-              Eliminar cuenta
-            </Button>
-            {error ? (
-              <div className="w-full">
-                <FormError message={error} />
-              </div>
-            ) : null}
-          </section>
+              <Button variant="danger" size="sm" onClick={() => setOpen(true)}>
+                Eliminar<span className="sr-only"> cuenta</span>
+              </Button>
+            </Row>
+          </ul>
+          {error ? (
+            <div className="mt-3">
+              <FormError message={error} />
+            </div>
+          ) : null}
         </div>
       )}
 
