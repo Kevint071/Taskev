@@ -2,12 +2,12 @@
 
 import { signOut } from "next-auth/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FormError } from "@/components/ui/field";
 import { LockIcon, TrashIcon } from "@/components/ui/icons";
 import { Toast, type ToastState } from "@/components/ui/toast";
+import { IdentityCard } from "./identity-card";
 import { PasswordSection } from "./password-section";
 
 function Row({
@@ -111,17 +111,9 @@ export function AccountSection({
         />
       ) : (
         <div>
-          <section className="flex items-center gap-4 pb-6">
-            <Avatar identity={name || email} className="size-14 text-lg" />
-            <div className="min-w-0 flex-1">
-              <h3 className="truncate text-section font-semibold">
-                {name || email}
-              </h3>
-              {name ? <p className="truncate text-muted">{email}</p> : null}
-            </div>
-          </section>
+          <IdentityCard name={name ?? ""} email={email} bannerClass="h-14" />
 
-          <ul className="divide-y divide-line border-t border-line">
+          <ul className="mt-2 divide-y divide-line">
             <Row
               icon={<LockIcon className="size-5" />}
               title="Contraseña"
