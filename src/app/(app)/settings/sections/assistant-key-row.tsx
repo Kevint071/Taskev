@@ -1,54 +1,56 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Field } from "@/components/ui/field";
-import { CheckIcon, LockIcon, TrashIcon } from "@/components/ui/icons";
-import { PasswordInput } from "@/components/ui/password-input";
+import { TrashIcon } from "@/components/ui/icons";
 import { PROVIDER_NAMES, type Provider } from "@/lib/ai/provider";
+import { KeyEditor } from "./key-editor";
 import { KEY_PROVIDERS, type KeyStatus } from "./key-providers";
+import { ProviderMark } from "./provider-mark";
 import { useApiKey } from "./use-api-key";
 
 export function AssistantKeyRow({
   provider,
-  initialStatus,
+  status,
+  onStatusChange,
   editing,
   onEdit,
   onClose,
 }: {
   provider: Provider;
-  initialStatus: KeyStatus;
+  status: KeyStatus;
+  onStatusChange: (status: KeyStatus) => void;
   editing: boolean;
   onEdit: () => void;
   onClose: () => void;
 }) {
   const meta = KEY_PROVIDERS[provider];
   const name = PROVIDER_NAMES[provider];
-  const key = useApiKey(provider, initialStatus, onClose);
-  const { status } = key;
-  const formRef = useRef<HTMLFormElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const key = useApiKey(provider, status, onStatusChange, () => {
+    onClose();
+    toggleRef.current?.focus();
+  });
+  const formId = `${provider}-key-form`;
 
-  useEffect(() => {
-    if (editing) formRef.current?.querySelector("input")?.focus();
-  }, [editing]);
+  function close() {
+    key.cancel();
+    onClose();
+    toggleRef.current?.focus();
+  }
 
   return (
-    <li>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
-        <span
-          className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${
-            status.configured
-              ? "bg-status-done text-raised"
-              : "border border-line-strong text-muted"
-          }`}
-        >
-          {status.configured ? (
-            <CheckIcon className="size-4" />
-          ) : (
-            <LockIcon className="size-4" />
-          )}
-        </span>
-        <div className="min-w-32 flex-1">
-          <p className="font-medium">{name}</p>
+    <li className={editing ? "bg-sunken/50" : undefined}>
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 px-5 py-4">
+        <ProviderMark provider={provider} connected={status.configured} />
+        <div className="min-w-36 flex-1">
+          <p className="flex flex-wrap items-center gap-x-2 font-semibold">
+            {name}
+            {meta.free && !status.configured ? (
+              <span className="rounded-full bg-status-done/12 px-2 text-meta font-medium text-status-done">
+                Gratis
+              </span>
+            ) : null}
+          </p>
           {key.saved ? (
             <output className="animate-caption-in block text-meta font-medium text-status-done">
               {key.saved}
@@ -58,93 +60,63 @@ export function AssistantKeyRow({
               {key.error}
             </p>
           ) : (
-            <p className="text-meta text-muted">
+            <p className="tabular text-meta text-muted">
               {status.configured
-                ? `Configurada${status.last4 ? `, ••••${status.last4}` : ""}`
-                : "Sin configurar"}
+                ? `Conectado${status.last4 ? `, key ••••${status.last4}` : ""}`
+                : meta.summary}
             </p>
           )}
         </div>
-        {editing ? null : (
-          <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
+          <Button
+            ref={toggleRef}
+            size="sm"
+            variant={editing || status.configured ? "ghost" : "secondary"}
+            aria-expanded={editing}
+            aria-controls={editing ? formId : undefined}
+            // Not `disabled`: a disabled button can't take focus back after saving.
+            aria-disabled={key.pending}
+            className="aria-disabled:opacity-50"
+            onClick={() => {
+              if (key.pending) return;
+              if (editing) return close();
+              key.startEditing();
+              onEdit();
+            }}
+          >
+            {editing
+              ? "Cancelar"
+              : status.configured
+                ? "Reemplazar"
+                : "Conectar"}
+            <span className="sr-only"> {name}</span>
+          </Button>
+          {status.configured && !editing ? (
             <Button
               size="sm"
-              variant={status.configured ? "secondary" : "primary"}
-              onClick={() => {
-                key.startEditing();
-                onEdit();
-              }}
+              variant="ghost"
+              aria-label={`Eliminar la API key de ${name}`}
+              className="w-8 px-0 hover:bg-danger/10 hover:text-danger"
+              onClick={() => key.setConfirmOpen(true)}
             >
-              {status.configured ? "Reemplazar" : "Añadir"}
+              <TrashIcon />
             </Button>
-            {status.configured ? (
-              <Button
-                size="sm"
-                variant="danger"
-                aria-label={`Eliminar la API key de ${name}`}
-                className="w-8 px-0"
-                onClick={() => key.setConfirmOpen(true)}
-              >
-                <TrashIcon />
-              </Button>
-            ) : null}
-          </div>
-        )}
+          ) : null}
+        </div>
       </div>
 
       {editing ? (
-        <form
-          ref={formRef}
+        <KeyEditor
+          id={formId}
+          provider={provider}
+          replacing={status.configured}
+          value={key.apiKey}
+          error={key.error}
+          pending={key.pending}
+          onChange={key.changeKey}
           onSubmit={key.submit}
-          className="flex flex-col gap-3 border-t border-line bg-sunken/50 px-5 py-4"
-        >
-          <Field
-            label={status.configured ? "Nueva API key" : "API key"}
-            error={key.error}
-            hint={
-              <>
-                {meta.free ? "Puedes crear una gratis en" : "Puedes crearla en"}{" "}
-                <a
-                  href={meta.consoleUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-medium text-accent underline-offset-2 hover:underline"
-                >
-                  {meta.consoleName}
-                </a>
-                .
-              </>
-            }
-          >
-            <PasswordInput
-              revealNoun="API key"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="Pega aquí tu API key"
-              value={key.apiKey}
-              onChange={(e) => key.changeKey(e.target.value)}
-            />
-          </Field>
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="ghost"
-              onClick={() => {
-                key.cancel();
-                onClose();
-              }}
-              disabled={key.pending}
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={key.pending || key.apiKey.trim() === ""}
-            >
-              {key.pending ? "Verificando…" : "Guardar"}
-            </Button>
-          </div>
-        </form>
+          onCancel={close}
+        />
       ) : null}
 
       <ConfirmDialog
