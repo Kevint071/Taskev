@@ -16,6 +16,7 @@ export function ChatComposer({
   busy,
   loading,
   actionPending,
+  placeholder = "Pregunta o escribe / para ver comandos…",
   onStop,
 }: {
   composer: Composer;
@@ -23,6 +24,7 @@ export function ChatComposer({
   busy: boolean;
   loading: boolean;
   actionPending: boolean;
+  placeholder?: string;
   onStop: () => void;
 }) {
   const { draft, menuOpen, activeCommand } = composer;
@@ -80,7 +82,7 @@ export function ChatComposer({
                 ? `assistant-command-${activeCommand.name}`
                 : undefined
             }
-            placeholder="Pregunta o escribe / para ver comandos…"
+            placeholder={placeholder}
             maxLength={MAX_LENGTH}
             className="field-sizing-content max-h-48 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 text-ink outline-none placeholder:text-muted focus-visible:shadow-none"
           />
