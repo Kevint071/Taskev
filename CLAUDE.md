@@ -7,11 +7,6 @@
 - Para cambios de esquema, edita `src/lib/db/schema.ts`, ejecuta `pnpm db:generate` y después `pnpm db:migrate`. No uses `drizzle-kit push`; las migraciones de `drizzle/` deben quedar registradas en Git.
 - `.env.local` necesita `DATABASE_URL` (Neon) y `AUTH_SECRET`. Los scripts `tsx` ejecutados fuera de Next.js no cargan el entorno automáticamente: deben importar `src/lib/env.ts` y usar `requireEnv`.
 
-## Red corporativa
-
-- Los comandos `dev`, `start` y `db:*` configuran `NODE_EXTRA_CA_CERTS` con `.certs/zscaler-root-ca.pem`.
-- Detrás de Zscaler, las llamadas HTTPS a Neon fallan si falta ese certificado. `src/lib/db/index.ts` reintenta una vez el `fetch` ante fallos transitorios del proxy.
-
 ## Riesgos y convenciones
 
 - `openspec/`, `.github/`, `.claude/` y `scripts/` están ignorados por Git. Las propuestas OpenSpec y scripts auxiliares (incluido `seed-demo-tasks.ts`) son locales; no asumas que están disponibles en otros entornos.

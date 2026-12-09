@@ -3,15 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "cross-env NODE_EXTRA_CA_CERTS=./.certs/zscaler-root-ca.pem next dev",
+    "dev": "next dev",
     "build": "next build",
-    "start": "cross-env NODE_EXTRA_CA_CERTS=./.certs/zscaler-root-ca.pem next start",
+    "start": "next start",
     "lint": "biome check",
     "format": "biome format --write",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "cross-env NODE_EXTRA_CA_CERTS=./.certs/zscaler-root-ca.pem tsx src/lib/db/migrate.ts",
-    "db:studio": "cross-env NODE_EXTRA_CA_CERTS=./.certs/zscaler-root-ca.pem drizzle-kit studio",
-    "db:check": "cross-env NODE_EXTRA_CA_CERTS=./.certs/zscaler-root-ca.pem tsx src/lib/db/check-connection.ts",
+    "db:migrate": "tsx src/lib/db/migrate.ts",
+    "db:studio": "drizzle-kit studio",
+    "db:check": "tsx src/lib/db/check-connection.ts",
     "test": "tsx --test src/lib/**/*.test.ts"
   },
   "dependencies": {
@@ -32,7 +32,6 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "babel-plugin-react-compiler": "1.0.0",
-    "cross-env": "^10.1.0",
     "drizzle-kit": "^0.31.10",
     "tailwindcss": "^4",
     "tsx": "^4.23.13",
